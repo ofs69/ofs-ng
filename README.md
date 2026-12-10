@@ -38,7 +38,7 @@ chmod +x linux-ofs-ng-*.AppImage
 ./linux-ofs-ng-*.AppImage
 ```
 
-It is built against glibc 2.35, so it runs on Ubuntu 22.04+, Debian 12+, Fedora 36+, RHEL 9+ and the
+It is built against glibc 2.38, so it runs on Ubuntu 24.04+, Debian 13+, Fedora 39+, RHEL 10+ and the
 rolling distros. Graphics drivers, X11/Wayland and audio come from the host, as they must. Take the
 `-compat` build if your CPU predates AVX2. See `tools/appimage/` for how the bundle is assembled.
 
