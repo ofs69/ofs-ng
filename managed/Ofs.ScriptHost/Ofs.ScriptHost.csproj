@@ -16,7 +16,7 @@
     <!-- Roslyn. Kept out of the minimal plugin host (Ofs.PluginHost) on purpose — only the
          script host pulls this large dependency, and only when the user actually compiles a
          script node. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
   </ItemGroup>
 
 </Project>
