@@ -29,6 +29,7 @@ function(ofs_stage_runtime_dlls target)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:${target}>/")
     if (WIN32 AND ARG_MPV)
+        add_dependencies(${target} ofs_libmpv_dll)
         add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${CMAKE_BINARY_DIR}/libmpv-2.dll" "$<TARGET_FILE_DIR:${target}>/libmpv-2.dll")

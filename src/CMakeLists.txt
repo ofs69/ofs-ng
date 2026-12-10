@@ -182,42 +182,39 @@ add_dependencies(dist ${PROJECT_NAME})
 # Setup mpv
 if (WIN32)
     # AVX build pulls the x86-64-v3 libmpv (AVX2/FMA/BMI); the baseline build pulls the plain SSE2 one.
-    # See OFS_AVX in the root CMakeLists. The archive is cached per-variant by name so flipping OFS_AVX
-    # never reuses the wrong one.
+    # See OFS_AVX in the root CMakeLists. The archive is cached under its variant AND build id, so flipping
+    # OFS_AVX or bumping _mpv_build never reuses a stale archive or DLL (CI caches the build dir).
+    set(_mpv_build "20261108-git-55d3feb45c")
     if (OFS_AVX)
-        set(_mpv_url "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-v3-20260531-git-13a3e3a.7z/download")
-        set(_mpv_tag "avx")
+        set(_mpv_url "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-v3-${_mpv_build}.7z/download")
+        set(_mpv_tag "avx-${_mpv_build}")
     else ()
-        set(_mpv_url "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-20260531-git-13a3e3a.7z/download")
-        set(_mpv_tag "noavx")
+        set(_mpv_url "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-${_mpv_build}.7z/download")
+        set(_mpv_tag "noavx-${_mpv_build}")
     endif ()
     set(_mpv_archive "${CMAKE_BINARY_DIR}/mpv-dev-${_mpv_tag}.7z")
-
-    # If a previous configure of this build dir used the other variant, drop the extracted DLL so the
-    # correct one is re-extracted below (the loader always opens the canonical name "libmpv-2.dll").
-    set(_mpv_stamp "${CMAKE_BINARY_DIR}/mpv-variant.txt")
-    if (EXISTS "${_mpv_stamp}")
-        file(READ "${_mpv_stamp}" _mpv_prev)
-    else ()
-        set(_mpv_prev "")
-    endif ()
-    if (NOT _mpv_prev STREQUAL _mpv_tag)
-        file(REMOVE "${CMAKE_BINARY_DIR}/libmpv-2.dll")
-        file(WRITE "${_mpv_stamp}" "${_mpv_tag}")
-    endif ()
 
     if (NOT EXISTS "${CMAKE_BINARY_DIR}/7zr.exe")
         file(DOWNLOAD "https://www.7-zip.org/a/7zr.exe" "${CMAKE_BINARY_DIR}/7zr.exe" SHOW_PROGRESS)
     endif ()
-    if (NOT EXISTS "${CMAKE_BINARY_DIR}/libmpv-2.dll")
-        if (NOT EXISTS "${_mpv_archive}")
-            file(DOWNLOAD "${_mpv_url}" "${_mpv_archive}" SHOW_PROGRESS)
-        endif ()
-        add_custom_command(TARGET ${PROJECT_NAME} PRE_BUILD
-                COMMAND "${CMAKE_BINARY_DIR}/7zr.exe" "x" "-y" "${_mpv_archive}" "libmpv-2.dll"
-                WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
-                BYPRODUCTS "${CMAKE_BINARY_DIR}/libmpv-2.dll")
+    if (NOT EXISTS "${_mpv_archive}")
+        file(DOWNLOAD "${_mpv_url}" "${_mpv_archive}" SHOW_PROGRESS)
     endif ()
+
+    # The DLL is a build output of the versioned archive, behind a target every consumer depends on (the
+    # app here, the test binaries via ofs_stage_runtime_dlls). A new archive path changes the rule, so the
+    # generator re-extracts it on a variant or build bump, and parallel consumers wait for it rather than
+    # racing a PRE_BUILD step. The loader always opens the canonical name "libmpv-2.dll". 7-Zip restores the
+    # archived mtime, which predates the download, so the touch keeps the output from looking stale forever.
+    add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/libmpv-2.dll"
+            COMMAND "${CMAKE_BINARY_DIR}/7zr.exe" "x" "-y" "${_mpv_archive}" "libmpv-2.dll"
+            COMMAND ${CMAKE_COMMAND} -E touch "${CMAKE_BINARY_DIR}/libmpv-2.dll"
+            DEPENDS "${_mpv_archive}"
+            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+            COMMENT "Extracting libmpv-2.dll (${_mpv_tag})"
+            VERBATIM)
+    add_custom_target(ofs_libmpv_dll DEPENDS "${CMAKE_BINARY_DIR}/libmpv-2.dll")
+    add_dependencies(${PROJECT_NAME} ofs_libmpv_dll)
 
     # copy libmpv-2.dll to bin dir
     add_custom_command(TARGET ${PROJECT_NAME} PRE_BUILD
