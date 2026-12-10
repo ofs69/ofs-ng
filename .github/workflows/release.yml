@@ -59,14 +59,14 @@ jobs:
           - { os: ubuntu-24.04,   avx: 'ON',  label: 'avx' }
           - { os: ubuntu-24.04,   avx: 'OFF', label: 'compat' }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }} # blank tag -> build the dispatched branch/ref
           fetch-depth: 0
           fetch-tags: true # MakeDist runs `git describe --tags` to name the archive
           submodules: recursive # lib/* (SDL3, imgui, json, …) are submodules the build needs
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -102,7 +102,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
       - name: Set up Ninja (Windows)
         if: runner.os == 'Windows'
-        uses: seanmiddleditch/gha-setup-ninja@v5
+        uses: seanmiddleditch/gha-setup-ninja@v6
 
       # OFS_CLANG_TIDY=OFF: linting is the nightly job's (and PR CI's) responsibility, never the
       # artifact build's — running it here only adds (uncached, slow) wall time. It also keeps the
@@ -146,7 +146,7 @@ jobs:
       # against its SHA-256 on reuse regardless.
       - name: Cache AppImage tools + ffmpeg
         if: runner.os == 'Linux'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: bin/appimage-tools
           key: appimage-tools-${{ runner.os }}-${{ hashFiles('tools/appimage/make-appimage.sh') }}
@@ -159,7 +159,7 @@ jobs:
         if: runner.os == 'Linux'
         run: tools/appimage/make-appimage.sh --bin-dir bin/release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.os }}-${{ matrix.label }}
           # if-no-files-found is evaluated over the whole path set, not per pattern, so the Windows legs
@@ -178,7 +178,7 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.publish }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist # each build job's artifact lands in dist/<artifact-name>/
 

@@ -26,8 +26,8 @@ jobs:
     name: clang-format
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.x'
       - name: Install clang-format
@@ -52,8 +52,8 @@ jobs:
       contents: read
       pull-requests: write # reviewdog posts the formatting diff as review suggestions
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.x'
       - name: Install clang-format
@@ -76,7 +76,7 @@ jobs:
     name: Build + test (Linux)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # GenBuildInfo.cmake reads `git describe` for the build identity
           submodules: recursive # lib/* (SDL3, imgui, json, …) are submodules the build needs
@@ -97,7 +97,7 @@ jobs:
           # libmpv is optional for the tests (video degrades gracefully if absent).
           sudo apt-get install -y libmpv2 || echo "libmpv2 unavailable; video disabled in tests"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x' # plugins target net10.0; absent → plugin build self-skips
 
@@ -180,7 +180,7 @@ jobs:
         # always(): keep the gate red on failure but still publish the ctest log + any backtraces as a
         # downloadable artifact (run page -> Artifacts -> headless-test-logs).
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: headless-test-logs
           path: ci-logs/
