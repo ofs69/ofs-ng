@@ -59,18 +59,24 @@ endif()
 set(NETHOST_PACK_DIR "${DOTNET_ROOT}/packs/Microsoft.NETCore.App.Host.${DOTNET_RID}")
 
 if(EXISTS "${NETHOST_PACK_DIR}")
-    # Find the latest version
+    # Highest installed version by version order. A string sort ranks "9.0.22" above "10.0.14".
     file(GLOB NETHOST_VERSIONS RELATIVE "${NETHOST_PACK_DIR}" "${NETHOST_PACK_DIR}/*")
-    list(SORT NETHOST_VERSIONS ORDER DESCENDING)
-    list(GET NETHOST_VERSIONS 0 NETHOST_VERSION)
-    
+    set(NETHOST_VERSION "")
+    foreach(_ofs_ver IN LISTS NETHOST_VERSIONS)
+        if(NETHOST_VERSION STREQUAL "" OR _ofs_ver VERSION_GREATER NETHOST_VERSION)
+            set(NETHOST_VERSION "${_ofs_ver}")
+        endif()
+    endforeach()
+
     set(NETHOST_NATIVE_DIR "${NETHOST_PACK_DIR}/${NETHOST_VERSION}/runtimes/${DOTNET_RID}/native")
-    
-    find_path(NetHost_INCLUDE_DIR
-        NAMES nethost.h
-        PATHS "${NETHOST_NATIVE_DIR}"
-    )
-    
+
+    # Re-resolved on every configure rather than cached, like the library paths below: the SDK updates
+    # packs in place, and a cached path to a removed version breaks configure until the cache is cleared.
+    unset(NetHost_INCLUDE_DIR CACHE)
+    if(EXISTS "${NETHOST_NATIVE_DIR}/nethost.h")
+        set(NetHost_INCLUDE_DIR "${NETHOST_NATIVE_DIR}")
+    endif()
+
     # The app statically links nethost in Release. libnethost.lib is compiled /MT (static release) and
     # has no debug counterpart, so Debug builds would get a CRT mismatch (/MDd vs /MT). Use the import
     # lib + nethost.dll for Debug instead — no CRT boundary, identical ABI, no DLL to ship in Release.
