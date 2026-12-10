@@ -250,13 +250,22 @@ cp "${repo_root}/data/icons/logo256.png" "${appdir}/${app_name}.png"
 #     talks to the host's udev daemon; bundling the glib stack would rebind the host's GTK3 (which SDL
 #     dlopen's for the native file dialogs) onto our glib. Both are latent, hard-to-diagnose failures.
 #  2. Ubuntu's libmpv links the full-featured ffmpeg, so its dependency closure reaches libvulkan,
-#     libva*, libvdpau and libOpenCL. Those are driver-coupled: the loader/dispatch library must match
-#     the host's ICDs and kernel driver, never the build container's. OFS drives mpv purely through the
-#     OpenGL render API (MPV_RENDER_API_TYPE_OPENGL), so no hwdec or VO backend is ever initialised and
-#     none of them needs to be present at all — they are only DT_NEEDED entries the loader must satisfy.
+#     libva* and libvdpau. Those are driver-coupled: the dispatch library must match the host's kernel
+#     driver, never the build container's. OFS drives mpv purely through the OpenGL render API
+#     (MPV_RENDER_API_TYPE_OPENGL), so no hwdec or VO backend is ever initialised — they are only
+#     DT_NEEDED entries the loader must satisfy.
 #
 # So everything below stays host-provided. The pure-compute half of the closure (libav*, the codecs,
-# libass, libplacebo, libicu, openssl…) is bundled as normal: it has no host coupling.
+# libass, libplacebo, libicu…) is bundled as normal: it has no host coupling.
+#
+# An exclusion is a hard requirement on the user's machine, not a preference. libmpv is BIND_NOW, so a
+# single excluded soname the host lacks fails the whole dlopen and disables video. A library is only
+# excluded when every supported desktop provides that exact soname. sndio, libcaca, libsixel and the
+# OpenCL ICD loader fail that test: Fedora installs none of them alongside mpv, Arch installs no libcaca,
+# and Arch's sndio 1.11 moved to libsndio.so.9. So they are bundled. Ubuntu's builds of them need only
+# libc, ALSA and the bundled ncurses/slang. SDL is built without a sndio backend, and the bundled OpenCL
+# loader still dispatches through the host's /etc/OpenCL/vendors, which OFS never initialises anyway.
+# check-host-libs.sh enforces this after linuxdeploy runs.
 #
 # The test for adding a pattern here is host coupling, not "does SDL dlopen it". The font/text stack
 # (libfreetype, libharfbuzz, libfribidi) is on SDL's dlopen list too, but linuxdeploy's built-in list
@@ -265,27 +274,25 @@ ofs_excludes=(
     # Backends SDL dlopen's that speak to a host daemon, driver or on-disk database (see 1 above).
     'libudev.so*' 'libdbus-1.so*' 'libdecor-0.so*' 'libxkbcommon*.so*' 'libwayland-*.so*'
     'libX*.so*' 'libxcb*.so*' 'libpulse*.so*' 'libasound.so*' 'libjack.so*' 'libpipewire-*.so*'
-    'libsndio.so*'
     # The GTK3 file dialog is the host's; do not rebind it onto our glib/pango/cairo.
     'libglib-2.0.so*' 'libgobject-2.0.so*' 'libgio-2.0.so*' 'libgmodule-2.0.so*' 'libgthread-2.0.so*'
     'libgdk_pixbuf-2.0.so*' 'libpango*.so*' 'libcairo*.so*' 'librsvg-2.so*'
     # Driver-coupled graphics/compute dispatch (see 2 above).
-    'libvulkan.so*' 'libva.so*' 'libva-*.so*' 'libvdpau.so*' 'libOpenCL.so*'
-    # mpv video outputs OFS never selects; they only pull more of the host's desktop in behind them.
-    'libSDL2-*.so*' 'libcaca.so*' 'libsixel.so*'
+    'libvulkan.so*' 'libva.so*' 'libva-*.so*' 'libvdpau.so*'
+    # An mpv video output OFS never selects; Ubuntu's SDL2 would drag a second SDL and its backends in.
+    'libSDL2-*.so*'
     # System/service clients that must speak to the host's daemons.
     'libsystemd.so*' 'libselinux.so*' 'libapparmor.so*' 'libcap.so*'
-    # Low-level system/crypto glue that the host-provided libraries above also depend on, so it MUST
-    # track the host, not the build container. These reach the closure only through excluded libs:
-    # host libsixel -> host libcurl needs our bundled libssl/libcrypto, and host libgio -> libmount.
-    # Ubuntu's copies are older than a rolling host's, so bundling them shadows the host's newer ones
-    # and the host consumer fails its version check (libcurl wants OPENSSL_3.2.0; libgio wants
-    # MOUNT_2_40). Worse, libmount DT_NEEDEDs libselinux, which is excluded above and simply ABSENT on
-    # a non-SELinux distro (Arch, and any host without it) — so the bundled libmount fails to load at
-    # all, taking libmpv down with it (MpvLoader logs the libmpv.so.2 dlerror naming the missing
-    # dependency before it falls through to its .so.1 probe). No bundled lib needs libmount/libblkid;
-    # libssl/libcrypto's only bundled consumer (librabbitmq, an ffmpeg protocol backend OFS never uses)
-    # is fine against the host's newer, backward-compatible openssl.
+    # Low-level system/crypto glue that host libraries in the process also load (the bundled .NET
+    # runtime dlopen's libssl.so.3 for HTTPS; host libgio wants libmount). Because AppRun puts usr/lib
+    # on LD_LIBRARY_PATH, a copy under the public soname would shadow the host's. Ubuntu's are older
+    # than a rolling host's, so the host consumer fails its version check (libgio wants MOUNT_2_40),
+    # and Ubuntu's OpenSSL looks for CA certificates under /usr/lib/ssl, which other distros lack.
+    # Worse, libmount DT_NEEDEDs libselinux, which is excluded above and simply ABSENT on a non-SELinux
+    # distro (Arch, and any host without it) — so a bundled libmount fails to load at all, taking libmpv
+    # down with it. No bundled lib needs libmount/libblkid. OpenSSL is still needed by librabbitmq (an
+    # ffmpeg protocol backend OFS never uses), and the host cannot be relied on for libssl.so.3:
+    # Fedora 45 ships OpenSSL 4. So it is grafted in under a private soname below.
     'libssl.so*' 'libcrypto.so*' 'libmount.so*' 'libblkid.so*'
 )
 
@@ -315,11 +322,63 @@ log "running linuxdeploy (excludelist decides what stays host-provided)"
     --custom-apprun "$apprun"
 [ -x "${appdir}/AppRun" ] || die "linuxdeploy did not install the custom AppRun"
 
+# --- Graft private copies of libraries the host must not see ---------------------------------------
+# Some libraries are needed by the bundled closure, but they cannot be left to the host (its soname may
+# have moved on) and cannot be shipped under their public soname (host consumers in the process would
+# bind to our copy; see the libssl note in ofs_excludes). The build host's copy is shipped renamed to
+# libofs-<name>, and only the bundled consumers are repointed at it, so nothing else in the process can
+# resolve to it. This is the same technique as auditwheel's library grafting. patchelf rewrites
+# DT_NEEDED together with the .gnu.version_r file names, so versioned symbols (OPENSSL_3.0.0) still bind.
+#
+# Each pair is <public soname>:<private soname>. A soname nothing bundled needs is skipped, so the list
+# can outlive the dependency that motivated it.
+grafts=(libssl.so.3:libofs-ssl.so.3 libcrypto.so.3:libofs-crypto.so.3)
+
+command -v patchelf >/dev/null || die "patchelf not found; it is required to graft private libraries"
+# The NEEDED list is captured before grep sees it: piping it into `grep -q` would let grep exit on the
+# first match, SIGPIPE the producer, and under pipefail report the match as a miss.
+needs() {
+    local list
+    list=$(readelf -d "$1" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p') || return 1
+    grep -qxF "$2" <<<"$list"
+}
+
+for pair in "${grafts[@]}"; do
+    public="${pair%%:*}"; private="${pair##*:}"
+    consumers=()
+    for f in "${appdir}"/usr/lib/*.so*; do
+        needs "$f" "$public" && consumers+=("$f")
+    done
+    [ ${#consumers[@]} -gt 0 ] || continue
+    src=$(ldconfig -p | awk -v s="$public" '$1 == s && !f {print $NF; f=1}')
+    [ -n "$src" ] || die "${public} is needed by the bundle but not installed on the build host"
+    log "grafting ${public} as ${private} for $(for c in "${consumers[@]}"; do basename "$c"; done | tr '\n' ' ')"
+    cp -L "$src" "${appdir}/usr/lib/${private}"
+    chmod u+w "${appdir}/usr/lib/${private}"
+    patchelf --set-soname "$private" "${appdir}/usr/lib/${private}"
+    patchelf --set-rpath '$ORIGIN' "${appdir}/usr/lib/${private}"
+done
+# Repoint every bundled reference, the grafted libraries' references to each other included (libssl
+# needs libcrypto). This runs after all copies exist so the order of the pairs does not matter.
+for f in "${appdir}"/usr/lib/*.so*; do
+    args=()
+    for pair in "${grafts[@]}"; do
+        public="${pair%%:*}"; private="${pair##*:}"
+        [ -e "${appdir}/usr/lib/${private}" ] || continue
+        needs "$f" "$public" && args+=(--replace-needed "$public" "$private")
+    done
+    [ ${#args[@]} -eq 0 ] || patchelf "${args[@]}" "$f"
+done
+
 # A regression here is silent and only bites on someone else's machine, so assert it at build time:
 # nothing SDL dlopen's, and nothing driver-coupled, may end up in the AppDir.
 banned=$(ls "${appdir}/usr/lib" 2>/dev/null | grep -E \
-    '^(libudev|libsystemd|libvulkan|libva[.-]|libvdpau|libOpenCL|libX|libxcb|libxkbcommon|libwayland|libdbus-1|libdecor|libglib-2|libgobject-2|libgio-2|libpulse|libasound|libSDL2|libssl|libcrypto|libmount|libblkid|libselinux)' || true)
+    '^(libudev|libsystemd|libvulkan|libva[.-]|libvdpau|libX|libxcb|libxkbcommon|libwayland|libdbus-1|libdecor|libglib-2|libgobject-2|libgio-2|libpulse|libasound|libSDL2|libssl|libcrypto|libmount|libblkid|libselinux)' || true)
 [ -z "$banned" ] || die "host-coupled libraries leaked into the AppDir:"$'\n'"$banned"
+
+# The reverse check: every library the bundle leaves to the host must be on a reviewed allowlist. libmpv
+# is BIND_NOW, so one missing soname anywhere in its closure disables video on that host.
+bash "${here}/check-host-libs.sh" "$appdir" || die "the bundle needs host libraries that are not on the allowlist"
 
 # --- Bundle the .NET runtime (after linuxdeploy, so it is left untouched) ----------------------------
 dotnet_root="${DOTNET_ROOT:-}"
