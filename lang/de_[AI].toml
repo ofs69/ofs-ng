@@ -276,6 +276,18 @@ translation = "Metadaten bei neuen Projekten anzeigen"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Öffnet bei jedem neuen Projekt automatisch das Metadaten-Fenster."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Bearbeitung"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Am Raster einrasten"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Die von dir gewählten Zeiten rasten am Overlay-Raster ein – an den Bildern des Videos oder an den Tempo-Schlägen. Gilt für geklickte und gezogene Punkte, Verschiebungen, Einfügen, Springen per Klick und Einzelbildschritte. Punkte, die vom Verarbeitungsgraphen oder von Plugins erzeugt werden, behalten ihre genauen Zeiten."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Geschwindigkeitslimit"
@@ -1873,6 +1885,34 @@ translation = "Exakt einfügen"
 english     = "Cut"
 translation = "Ausschneiden"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Auswahl am Raster ausrichten"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Auswahl am Raster ausrichten"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Am Raster einrasten"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Auswahl ausgerichtet – {0} Punkt(e) lagen auf derselben Rasterlinie wie ein anderer und wurden mit ihm zusammengeführt"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Am Raster einrasten umschalten"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Einrasten am Raster ein"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Einrasten am Raster aus"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Alles auswählen"
@@ -2618,6 +2658,18 @@ translation = "Skript-FPS"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "Benutzerdefinierte FPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Bildrate"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "Vom Video"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Benutzerdefiniert"
 
 [TlBpm]
 english     = "BPM"

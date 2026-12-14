@@ -1,6 +1,7 @@
 ﻿#include "ScriptTimeline.h"
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
+#include "Core/GridSnap.h"
 #include "Core/IntentEvents.h"
 #include "Core/OverlaySettings.h"
 #include "Core/ProcessingRegion.h"
@@ -1111,9 +1112,18 @@ void ScriptTimelineWindow::renderContextMenu(const ScriptProject &project, Event
         if (ImGui::MenuItem(Str::TlLayoutLanes.id("tl_layout_lanes"), nullptr, layout == TimelineLayout::Lanes))
             eq.push(SetTimelineLayoutEvent{TimelineLayout::Lanes});
 
-        // Scripting overlay settings (Frame/Tempo), folded into the timeline's own context menu.
+        // Scripting overlay settings (Frame/Tempo), folded into the timeline's own context menu, with the
+        // two tools that work on its grid beside it.
         ImGui::Separator();
         renderOverlayMenu(project, eq, videoPlayer);
+        bool snapToGrid = snapToGrid_;
+        if (ImGui::MenuItem(Str::TlSnapToGrid.id("tl_snap_to_grid"), nullptr, &snapToGrid))
+            eq.push(ModifyEvent<AppSettings>{[snapToGrid](AppSettings &s) { s.snapToGrid = snapToGrid; }});
+        const StandardAxis active = project.state.activeAxis;
+        const bool hasSelection =
+            active < StandardAxis::Count && !project.axes[static_cast<size_t>(active)].selection.empty();
+        if (ImGui::MenuItem(Str::TlQuantizeSelection.id("tl_quantize_selection"), nullptr, false, hasSelection))
+            eq.push(QuantizeSelectionEvent{.axis = active});
         ImGui::EndPopup();
     }
 }
@@ -1255,9 +1265,10 @@ bool ScriptTimelineWindow::renderSettingsBody(const ScriptProject &project, Even
 }
 
 void ScriptTimelineWindow::render(const ScriptProject &project, EventQueue &eq, VideoPlayer &videoPlayer,
-                                  WaveformRenderer &waveform, const SpeedLimitSettings &speedLimit) {
+                                  WaveformRenderer &waveform, const SpeedLimitSettings &speedLimit, bool snapToGrid) {
     m_regionClickedThisFrame = false;
     speedLimit_ = speedLimit;
+    snapToGrid_ = snapToGrid;
 
     // NoNavInputs: this panel owns the unmodified arrow/Space editor shortcuts (frame-step, play/pause).
     // Without it, focusing the timeline would make ImGui keyboard nav claim those keys (see Application.cpp).
@@ -1451,7 +1462,7 @@ void ScriptTimelineWindow::render(const ScriptProject &project, EventQueue &eq, 
             }
             editState.emptyClickPending = false;
         } else if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
-            eq.push(SeekEvent{editState.emptyClickTime});
+            eq.push(SeekRequestEvent{editState.emptyClickTime});
             editState.emptyClickPending = false;
         }
     }
@@ -1464,13 +1475,16 @@ void ScriptTimelineWindow::render(const ScriptProject &project, EventQueue &eq, 
             float mouseY = ImGui::GetMousePos().y;
             bool altHeld = ImGui::GetIO().KeyAlt;
 
-            // Snap to the same grid ProjectManager stores on. dragFromAt is the dragged point's identity
-            // (a point is addressed by its time), so if the UI tracked the raw cursor time instead, the
-            // next frame's fromTime would name an action that no longer exists — and the move would leave
-            // the point behind and add a new one, once per frame, for the length of the drag.
-            double newDragTime = snapAuthoredTime(
+            // Predict where the move lands — the router's grid snapping, then the millisecond grid
+            // ProjectManager stores on. dragFromAt is the dragged point's identity (a point is addressed by
+            // its time), so if the UI tracked the raw cursor time instead, the next frame's fromTime would
+            // name an action that no longer exists — and the move would leave the point behind and add a
+            // new one, once per frame, for the length of the drag.
+            const double pickedDragTime =
                 altHeld ? editState.originalDragAt
-                        : screenXToTime(mouseX, viewState.visibleTime, offsetTime, scriptLinePos, scriptLineSize));
+                        : screenXToTime(mouseX, viewState.visibleTime, offsetTime, scriptLinePos, scriptLineSize);
+            double newDragTime = snapAuthoredTime(
+                pickedMoveTime(project, snapToGrid_, editState.draggingAxis, editState.dragFromAt, pickedDragTime));
             // Map the vertical drag through the dragged axis's lane band so pos tracks the cursor 1:1
             // (a full-rect mapping would scale wrong once the lane is a fraction of the height).
             LaneRect dragLane = lanes ? laneRectForAxis(project, laneLayout_, editState.draggingAxis)
@@ -1583,7 +1597,7 @@ void ScriptTimelineWindow::renderOverlay(const ScriptProject &project, const ImV
     };
 
     if (modeState.overlay == ScriptingOverlay::Frame) {
-        double frameTime = 1.0 / modeState.frameFps;
+        const double frameTime = 1.0 / effectiveFrameFps(modeState, project.playback.videoFps);
         int startFrame = static_cast<int>(std::floor(offsetTime / frameTime));
         int endFrame = static_cast<int>(std::ceil((offsetTime + viewState.visibleTime) / frameTime));
         int drawnLines = endFrame - startFrame + 1;

@@ -1,5 +1,6 @@
 #include "Core/BookmarkChapterState.h"
 #include "Core/Events.h"
+#include "Format/AppSettings.h"
 #include "UI/Icons.h"
 #include "UI/Notifications.h"
 #include "Video/DummyVideoPlayer.h"
@@ -36,6 +37,31 @@ void RegisterVideoControlsTests(ImGuiTestEngine *e) {
         ctx->Yield(2);
 
         IM_CHECK_LT(std::abs(proj.playback.cursorPos - dur * 0.5), dur * 0.15);
+    };
+
+    // With snapping on (the default) the seek bar and the ±3 s buttons land on frame lines.
+    IM_REGISTER_TEST(e, "videocontrols", "seek_bar_and_buttons_snap_to_frames")->TestFunc = [](ImGuiTestContext *ctx) {
+        loadFixture(ctx);
+        auto &proj = *getTestState().project;
+        auto &eq = *getTestState().eventQueue;
+        IM_CHECK(getTestState().appSettings->snapToGrid);
+        const auto onFrame = [&] {
+            const double frames = proj.playback.cursorPos * 30.0; // fixture: Frame overlay, no video → 30 fps
+            return std::abs(frames - std::round(frames)) < 1e-6;
+        };
+
+        const ImRect r = ctx->ItemInfo("Video Controls###video_controls/##controls/###TimelineWidget").RectFull;
+        ctx->MouseMoveToPos(ImVec2(r.Min.x + r.GetWidth() * 0.37f, r.GetCenter().y));
+        ctx->MouseClick(ImGuiMouseButton_Left);
+        ctx->Yield(2);
+        IM_CHECK(onFrame());
+
+        eq.push(ofs::SeekEvent{6.01}); // off the grid; +3 s would be 9.01
+        ctx->Yield(2);
+        ctx->ItemClick((std::string("Video Controls###video_controls/**/") + ICON_FORWARD).c_str());
+        ctx->Yield(2);
+        IM_CHECK(onFrame());
+        IM_CHECK_LT(std::abs(proj.playback.cursorPos - 9.0), 1e-9);
     };
 
     // Dragging the seek bar moves the cursor.

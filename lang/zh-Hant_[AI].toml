@@ -276,6 +276,18 @@ translation = "為新專案顯示中繼資料"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "每次建立新專案時，自動開啟中繼資料編輯視窗。"
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "編輯"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "吸附到格線"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "將你選取的時間吸附到疊加格線——影片的影格或節拍。適用於點擊和拖曳的點、微調、貼上、點擊跳轉以及逐格移動。由處理圖或外掛產生的點會保留其精確時間。"
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "速度限制"
@@ -1873,6 +1885,34 @@ translation = "原位貼上"
 english     = "Cut"
 translation = "剪下"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "將選取範圍量化到格線"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "將選取範圍量化到格線"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "吸附到格線"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "已量化選取範圍 — {0} 個點與其他點落在同一條格線上，已合併"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "切換吸附到格線"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "吸附到格線：開啟"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "吸附到格線：關閉"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "全選"
@@ -2618,6 +2658,18 @@ translation = "腳本 FPS"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "自訂 FPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "影格速率"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "取自影片"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "自訂"
 
 [TlBpm]
 english     = "BPM"

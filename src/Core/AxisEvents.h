@@ -7,6 +7,7 @@
 #include "Core/VectorSet.h"
 
 #include <memory>
+#include <optional>
 
 namespace ofs {
 
@@ -118,9 +119,21 @@ struct MoveSelectionTimeEvent {
     int reps = 1;
     bool snapshot = true;   // see MoveSelectionPositionEvent::snapshot
     bool fanToGroup = true; // see AddActionAtTimeEvent::fanToGroup
+    // The time shift, when the router has already resolved it. With grid snapping on, a single-point
+    // nudge moves to the adjacent grid line, so the shift depends on where that point sits; unset, the
+    // shift is direction × reps × stepTime (a rigid move that keeps a selection's spacing).
+    std::optional<double> timeDelta;
 };
 
 struct MoveActionToCurrentTimeEvent {
+    StandardAxis axis;
+    bool fanToGroup = true; // see AddActionAtTimeEvent::fanToGroup
+};
+
+// Move every selected action onto the nearest line of the active overlay grid (video frames or tempo
+// beats). An explicit request, so it applies whether or not AppSettings::snapToGrid is on. When several
+// actions land on one line the one nearest it is kept and the rest are merged into it. Undoable.
+struct QuantizeSelectionEvent {
     StandardAxis axis;
     bool fanToGroup = true; // see AddActionAtTimeEvent::fanToGroup
 };

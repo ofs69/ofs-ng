@@ -47,6 +47,14 @@ struct StepRequestEvent {
     StepGranularity granularity = StepGranularity::Frame;
 };
 
+// A seek to a position the user picked freely (a timeline click, the seek bar, the ±seconds buttons).
+// The NavigatorRouter is its sole subscriber: it snaps the time onto the active overlay grid when
+// snapping is on, then pushes the SeekEvent that applies it. Positions that name something exact — an
+// action, a bookmark, a chapter edge, an undo position — keep pushing SeekEvent directly.
+struct SeekRequestEvent {
+    double time;
+};
+
 // ── Edit intents ────────────────────────────────────────────────────────────────────────────────
 // A request to mutate actions, owned by the active edit mode. EditIntentRouter is the sole subscriber
 // to EditRequestEvent (the editing seam): it consults the active mode, then emits the existing

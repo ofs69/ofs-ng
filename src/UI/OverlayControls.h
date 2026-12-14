@@ -50,15 +50,25 @@ template <typename RowFn> bool renderOverlayControls(OverlayState &ov, TrKey typ
     }
 
     if (ov.overlay == ScriptingOverlay::Frame) {
-        int currentFpsIdx = fpsPresetIndex(ov.frameFps);
-        row(Str::TlScriptFps);
-        if (ImGui::Combo("###ov_fps_preset", &currentFpsIdx, kCommonFpsNames, IM_ARRAYSIZE(kCommonFpsNames))) {
-            ov.frameFps = kCommonFpss[currentFpsIdx];
+        row(Str::TlFpsSource);
+        const char *sourceNames[] = {Str::TlFpsFromVideo.id("ov_fps_video"), Str::TlFpsCustom.id("ov_fps_custom")};
+        int currentSource = static_cast<int>(ov.frameFpsSource);
+        if (ImGui::Combo("###ov_fps_source", &currentSource, sourceNames, IM_ARRAYSIZE(sourceNames))) {
+            ov.frameFpsSource = static_cast<FrameFpsSource>(currentSource);
             changed = true;
         }
 
-        row(Str::TlCustomFps);
-        changed |= ImGui::DragFloat("###ov_custom_fps", &ov.frameFps, 0.1f, 1.0f, 240.0f);
+        if (ov.frameFpsSource == FrameFpsSource::Custom) {
+            int currentFpsIdx = fpsPresetIndex(ov.frameFps);
+            row(Str::TlScriptFps);
+            if (ImGui::Combo("###ov_fps_preset", &currentFpsIdx, kCommonFpsNames, IM_ARRAYSIZE(kCommonFpsNames))) {
+                ov.frameFps = kCommonFpss[currentFpsIdx];
+                changed = true;
+            }
+
+            row(Str::TlCustomFps);
+            changed |= ImGui::DragFloat("###ov_custom_fps", &ov.frameFps, 0.1f, 1.0f, 240.0f);
+        }
     } else if (ov.overlay == ScriptingOverlay::Tempo) {
         row(Str::TlBpm);
         changed |= ImGui::DragFloat("###ov_bpm", &ov.tempoBpm, 0.1f, 10.0f, 500.0f);

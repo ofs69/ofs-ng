@@ -289,6 +289,18 @@ description = "Preferences › Application › Project: toggle that automaticall
 english     = "Automatically open the Metadata editor window each time you create a new project."
 description = "Preferences › Application › Project: help-marker tooltip explaining the show-metadata-for-new-projects toggle."
 
+[PrefEditingSection]
+english     = "Editing"
+description = "Preferences › Application: section header for script-editing behavior settings."
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+description = "Preferences › Application › Editing: checkbox label. When on, times the user picks snap to the timeline overlay grid (video frames or tempo beats)."
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+description = "Preferences › Application › Editing: help-marker tooltip explaining the Snap to grid checkbox."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 description = "Preferences › Application: section header for the device speed-limit settings (flagging strokes too fast for a device to play)."
@@ -2013,6 +2025,37 @@ description = "Command title: paste clipboard actions preserving their original 
 english     = "Cut"
 description = "Command title: cut the selected actions to the clipboard."
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+description = "Command title: move every selected point onto the nearest line of the timeline overlay grid (video frames or tempo beats)."
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+description = "Timeline right-click menu item: move every selected point onto the nearest line of the overlay grid (video frames or tempo beats)."
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+description = "Timeline right-click menu checkbox: when on, times the user picks (clicked or dragged points, nudges, pastes, seeks) snap to the overlay grid."
+
+[EditQuantizeMerged]
+english      = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+description  = "Toast after Quantize Selection to Grid when several points landed on the same grid line; the point nearest the line is kept."
+placeholders = [
+    "{0} = number of points that were merged away, e.g. 3",
+]
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+description = "Command title: turn snapping of picked times to the overlay grid (video frames or tempo beats) on or off."
+
+[EditSnapOn]
+english     = "Snap to grid on"
+description = "Toast shown after the Toggle Snap to Grid command turns snapping on."
+
+[EditSnapOff]
+english     = "Snap to grid off"
+description = "Toast shown after the Toggle Snap to Grid command turns snapping off."
+
 [CmdEditSelectAll]
 english     = "Select All"
 description = "Command title: select all actions on the active axis."
@@ -2776,6 +2819,18 @@ description = "Timeline overlay (Frame mode) — label for the common-frame-rate
 [TlCustomFps]
 english     = "Custom FPS"
 description = "Timeline overlay (Frame mode) — label for the free-entry frame-rate field."
+
+[TlFpsSource]
+english     = "Frame rate"
+description = "Timeline overlay (Frame mode) — label for the selector choosing where the frame grid's rate comes from (the video, or a custom value)."
+
+[TlFpsFromVideo]
+english     = "From video"
+description = "Timeline overlay (Frame mode) — frame-rate source option: use the loaded video's own frame rate."
+
+[TlFpsCustom]
+english     = "Custom"
+description = "Timeline overlay (Frame mode) — frame-rate source option: use a frame rate the user enters."
 
 [TlBpm]
 english     = "BPM"

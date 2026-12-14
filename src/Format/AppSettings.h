@@ -101,6 +101,10 @@ struct AppSettings {
     // Pause video playback on any seek (timeline click, bookmark/chapter jump, frame step, etc.). On by
     // default; off keeps playback rolling through a seek. Project loads always land paused regardless.
     bool pauseOnSeek = true;
+    // Snap the times a user picks — clicked points, drags, nudges, pastes, seeks and frame steps — onto
+    // the active overlay grid (video frames, or tempo beats). Generated actions (processing graph, bake,
+    // plugin commits, the points a plugin edit mode adds) are never snapped.
+    bool snapToGrid = true;
     // UI frame-rate cap (0 = unlimited / full refresh). Realized as an integer swap-interval divisor
     // of the display refresh, so it stays tear-free (see Application::updateSwapInterval).
     int maxFps = 0;

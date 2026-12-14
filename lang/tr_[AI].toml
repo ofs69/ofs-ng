@@ -276,6 +276,18 @@ translation = "Yeni projeler için üst verileri göster"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Her yeni proje oluşturduğunuzda Üst Veri düzenleme penceresini otomatik olarak açar."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Düzenleme"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Izgaraya yapış"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Seçtiğiniz zamanları kaplama ızgarasına (videonun karelerine ya da tempo vuruşlarına) yapıştırır. Tıklanan ve sürüklenen noktalar, kaydırmalar, yapıştırma, tıklayarak arama ve kare adımları için geçerlidir. İşleme grafiği veya eklentiler tarafından oluşturulan noktalar tam zamanlarını korur."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Hız sınırı"
@@ -1873,6 +1885,34 @@ translation = "Tam Yapıştır"
 english     = "Cut"
 translation = "Kes"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Seçimi ızgaraya hizala"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Seçimi ızgaraya hizala"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Izgaraya yapış"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Seçim hizalandı — {0} nokta başka bir noktayla aynı ızgara çizgisine düştü ve onunla birleştirildi"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Izgaraya yapışmayı aç/kapat"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Izgaraya yapışma açık"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Izgaraya yapışma kapalı"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Tümünü Seç"
@@ -2618,6 +2658,18 @@ translation = "Betik FPS"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "Özel FPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Kare hızı"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "Videodan"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Özel"
 
 [TlBpm]
 english     = "BPM"

@@ -479,9 +479,17 @@ struct HostApi {
     int (*getVideoWidth)(void *ctx);
     int (*getVideoHeight)(void *ctx);
     // Seconds one action move-step travels under the active overlay (frame interval or tempo beat) — the
-    // unit a time nudge advances by. The host already applies it when delivering a single-action nudge as a
-    // MovePoint; a mode handling a multi-action MoveSelection multiplies it by direction × reps itself.
+    // unit a time nudge advances by. The host already resolves a single-action nudge it delivers as a
+    // MovePoint (with snapping on, to the adjacent grid line); a mode handling a multi-action MoveSelection
+    // multiplies it by direction × reps itself.
     double (*getMoveStepTime)(void *ctx);
+    // 1 when the user's "Snap to grid" preference is on, else 0. With it on, the host snaps the times a
+    // person picks before an edit mode sees them; a plugin turning its own user input into points can
+    // honour the same preference through snapTimeToGrid.
+    int (*isSnapToGridEnabled)(void *ctx);
+    // `time` moved to the nearest line of the active overlay grid (a video frame or a tempo beat), never
+    // negative. Applies whatever the preference, so it also serves an explicit quantize.
+    double (*snapTimeToGrid)(void *ctx, double time);
     // Axis enumeration — returns total count; copies present roles (as int) into rolesBuf when non-null
     int (*getAxisRoles)(void *ctx, int *rolesBuf, int bufSize);
     // Role of the active axis as int. On the main thread always a valid role: there is always an active
@@ -734,7 +742,7 @@ struct PluginApi {
 // appends a pointer, and a managed mirror that adds it in the wrong place (or not at all) reads every
 // later pointer at the wrong offset. These pin the native size so a table edit that forgets to update
 // the count fails the native build; the C# AbiLayout.Verify() self-test pins the managed side.
-static_assert(sizeof(HostApi) == 736, "HostApi layout drift (mirror: Ofs.Api/PluginAbi.cs HostApi)");
+static_assert(sizeof(HostApi) == 752, "HostApi layout drift (mirror: Ofs.Api/PluginAbi.cs HostApi)");
 static_assert(sizeof(PluginApi) == 120, "PluginApi layout drift (mirror: Ofs.Api/PluginAbi.cs PluginApi)");
 
 } // namespace ofs

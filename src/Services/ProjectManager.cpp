@@ -3,6 +3,7 @@
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
 #include "Core/FunscriptMetadata.h"
+#include "Core/GridSnap.h"
 #include "Core/OverlaySettings.h"
 #include "Core/ProcessingRegion.h"
 #include "Core/ScriptProject.h"
@@ -108,6 +109,7 @@ ProjectManager::ProjectManager(ScriptProject &project, EventQueue &eq, const App
     eq.on<MoveSelectionTimeEvent>([this](const MoveSelectionTimeEvent &e) { onMoveSelectionTime(e); });
     eq.on<MoveActionToCurrentTimeEvent>(
         [this](const MoveActionToCurrentTimeEvent &e) { onMoveActionToCurrentTime(e); });
+    eq.on<QuantizeSelectionEvent>([this](const QuantizeSelectionEvent &e) { onQuantizeSelection(e); });
     eq.on<CopySelectionEvent>([this](const CopySelectionEvent &e) { onCopySelection(e); });
     eq.on<PasteActionsEvent>([this](const PasteActionsEvent &e) { onPasteActions(e); });
     eq.on<RemoveActionAtTimeEvent>([this](const RemoveActionAtTimeEvent &e) { onRemoveActionAtTime(e); });
@@ -151,6 +153,7 @@ ProjectManager::ProjectManager(ScriptProject &project, EventQueue &eq, const App
     eq.on<SetTimelineLayoutEvent>([this](const auto &e) { onSetTimelineLayout(e); });
     eq.on<SetTimelineZoomEvent>([this](const auto &e) { onSetTimelineZoom(e); });
     eq.on<DurationChangedEvent>([this](const DurationChangedEvent &e) { onDurationChanged(e); });
+    eq.on<VideoFpsChangedEvent>([this](const VideoFpsChangedEvent &e) { onVideoFpsChanged(e); });
 
     // this->project below (not the same-named ctor parameter that shadows it here).
     eq.on<ModifyEvent<FunscriptMetadata>>([this](const ModifyEvent<FunscriptMetadata> &e) {
@@ -1459,6 +1462,10 @@ void ProjectManager::onDurationChanged(const DurationChangedEvent &event) {
     pendingResumeSeek.reset();
 }
 
+void ProjectManager::onVideoFpsChanged(const VideoFpsChangedEvent &event) {
+    project.playback.videoFps = event.fps > 0.0 ? event.fps : 0.0;
+}
+
 void ProjectManager::clearProject() {
     // A user save scheduled just before this close (guardUnsaved → Save → close) is still in flight:
     // the save returns the moment the write is queued, then proceed() closes the project. Finalize it
@@ -1805,7 +1812,8 @@ void ProjectManager::onMoveSelectionTime(const MoveSelectionTimeEvent &event) {
     const AxisRoles targets = editTargets(project, event.axis, event.fanToGroup);
     const bool group = targets.count() > 1;
     const double delta =
-        static_cast<double>(static_cast<int>(event.direction) * std::max(1, event.reps)) * stepTime(project.overlay);
+        event.timeDelta.value_or(static_cast<double>(static_cast<int>(event.direction) * std::max(1, event.reps)) *
+                                 stepTime(project.overlay, project.playback.videoFps));
     // Fire at most one SeekEvent for the whole (possibly multi-axis) move — off the lead axis.
     std::optional<double> leadSeek;
 
@@ -1860,10 +1868,80 @@ void ProjectManager::onMoveSelectionTime(const MoveSelectionTimeEvent &event) {
         eq.push(SeekEvent{*leadSeek});
 }
 
+void ProjectManager::onQuantizeSelection(const QuantizeSelectionEvent &event) {
+    const TimeGrid grid = overlayGrid(project.overlay, project.playback.videoFps);
+    size_t merged = 0;
+
+    forEachEditable(project, editTargets(project, event.axis, event.fanToGroup),
+                    [&](StandardAxis role, AxisState &axis) {
+                        if (axis.selection.empty())
+                            return;
+
+                        // Every selected action bids for the slot its nearest line rounds to; per slot the bid nearest
+                        // the line wins. An unselected action already in a slot holds it unless a bid is strictly
+                        // nearer.
+                        struct Bid {
+                            double slot;
+                            double distance;
+                            int pos;
+                        };
+                        std::vector<Bid> bids;
+                        bids.reserve(axis.selection.size());
+                        bool moves = false;
+                        for (const auto &a : axis.selection) {
+                            const double line = grid.snap(a.at);
+                            const double slot = snapAuthoredTime(line);
+                            bids.push_back({.slot = slot, .distance = std::abs(a.at - line), .pos = a.pos});
+                            moves = moves || slot != a.at;
+                        }
+                        std::ranges::sort(bids, [](const Bid &l, const Bid &r) {
+                            return l.slot != r.slot ? l.slot < r.slot : l.distance < r.distance;
+                        });
+
+                        VectorSet<ScriptAxisAction> actions = axis.actions;
+                        for (const auto &a : axis.selection)
+                            actions.erase(a);
+
+                        VectorSet<ScriptAxisAction> selection;
+                        size_t axisMerged = 0;
+                        for (size_t i = 0; i < bids.size(); ++i) {
+                            const Bid &bid = bids[i];
+                            if (i > 0 && bids[i - 1].slot == bid.slot) {
+                                ++axisMerged; // a nearer bid already took this slot
+                                continue;
+                            }
+                            if (const auto held = actions.find(ScriptAxisAction{bid.slot, 0}); held != actions.end()) {
+                                if (std::abs(held->at - grid.snap(held->at)) <= bid.distance) {
+                                    ++axisMerged;
+                                    continue;
+                                }
+                                actions.erase(*held);
+                                ++axisMerged;
+                            }
+                            actions.insert({bid.slot, bid.pos});
+                            selection.insert({bid.slot, bid.pos});
+                        }
+
+                        if (!moves && axisMerged == 0)
+                            return;
+                        merged += axisMerged;
+                        project.mutate(
+                            role,
+                            [&](AxisState &a) {
+                                a.actions = std::move(actions);
+                                a.selection = std::move(selection);
+                            },
+                            eq);
+                    });
+
+    if (merged > 0)
+        eq.push(NotifyEvent{.level = NotifyLevel::Info, .message = Str::EditQuantizeMerged.fmt(merged)});
+}
+
 void ProjectManager::onMoveActionToCurrentTime(const MoveActionToCurrentTimeEvent &event) {
     // Snapped up front so the already-there and occupied-slot checks below test the time the move will
     // actually write, not the raw playhead it would have been rounded from.
-    const double currentTime = snapAuthoredTime(project.playback.cursorPos);
+    const double currentTime = snapAuthoredTime(pickedPlayheadTime(project, appSettings.snapToGrid));
     forEachEditable(project, editTargets(project, event.axis, event.fanToGroup),
                     [&](StandardAxis role, AxisState &axis) {
                         if (axis.actions.empty())

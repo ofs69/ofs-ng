@@ -276,6 +276,18 @@ translation = "Afficher les métadonnées pour les nouveaux projets"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Ouvre automatiquement la fenêtre Métadonnées à chaque création d'un nouveau projet."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Édition"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Aimanter à la grille"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Aimante les instants que vous choisissez à la grille de la superposition : les images de la vidéo ou les temps du tempo. S'applique aux points cliqués et déplacés, aux décalages, au collage, aux déplacements par clic et aux pas image par image. Les points créés par le graphe de traitement ou par des plugins gardent leurs instants exacts."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Limite de vitesse"
@@ -1873,6 +1885,34 @@ translation = "Coller (positions exactes)"
 english     = "Cut"
 translation = "Couper"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Quantifier la sélection sur la grille"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Quantifier la sélection sur la grille"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Aimanter à la grille"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Sélection quantifiée — {0} point(s) partageaient une ligne de la grille avec un autre et y ont été fusionnés"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Activer/désactiver l'aimantation à la grille"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Aimantation à la grille activée"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Aimantation à la grille désactivée"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Tout sélectionner"
@@ -2618,6 +2658,18 @@ translation = "IPS du script"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "IPS personnalisé"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Fréquence d'images"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "De la vidéo"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Personnalisée"
 
 [TlBpm]
 english     = "BPM"

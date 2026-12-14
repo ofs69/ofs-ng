@@ -231,6 +231,11 @@ NLOHMANN_JSON_SERIALIZE_ENUM(ScriptingOverlay, {
                                                    {ScriptingOverlay::Tempo, "Tempo"},
                                                })
 
+NLOHMANN_JSON_SERIALIZE_ENUM(FrameFpsSource, {
+                                                 {FrameFpsSource::Video, "Video"},
+                                                 {FrameFpsSource::Custom, "Custom"},
+                                             })
+
 NLOHMANN_JSON_SERIALIZE_ENUM(TimelineLayout, {
                                                  {TimelineLayout::Overlay, "Overlay"},
                                                  {TimelineLayout::Lanes, "Lanes"},
@@ -238,6 +243,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(TimelineLayout, {
 
 void to_json(nlohmann::json &j, const OverlayState &s) {
     j = nlohmann::json{{"overlay", s.overlay},
+                       {"frameFpsSource", s.frameFpsSource},
                        {"frameFps", s.frameFps},
                        {"tempoBpm", s.tempoBpm},
                        {"tempoOffsetSeconds", s.tempoOffsetSeconds},
@@ -247,6 +253,14 @@ void to_json(nlohmann::json &j, const OverlayState &s) {
 void from_json(const nlohmann::json &j, OverlayState &s) {
     s.overlay = j.value("overlay", ScriptingOverlay::Frame);
     s.frameFps = j.value("frameFps", 30.0f);
+    if (j.contains("frameFpsSource")) {
+        s.frameFpsSource = j.value("frameFpsSource", FrameFpsSource::Video);
+    } else {
+        // COMPAT(2026-12-14): projects saved before the frame-rate source existed carry only frameFps.
+        // 30 was the untouched default, so follow the video; any other rate was picked on purpose and
+        // stays Custom. Remove once no pre-2026-12 project files are expected.
+        s.frameFpsSource = s.frameFps == 30.0f ? FrameFpsSource::Video : FrameFpsSource::Custom;
+    }
     s.tempoBpm = j.value("tempoBpm", 120.0f);
     s.tempoOffsetSeconds = j.value("tempoOffsetSeconds", 0.0f);
     s.tempoMeasureIndex = j.value("tempoMeasureIndex", 2);

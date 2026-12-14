@@ -42,7 +42,7 @@ struct GridFixture {
 
     GridFixture()
         : undo(tp.project, tp.eq), pm(tp.project, tp.eq, appSettings, exportMemory, jobSystem, effectReg),
-          edit(tp.project, tp.eq, editReg) {
+          edit(tp.project, tp.eq, editReg, appSettings) {
         appSettings.autoBackupEnabled = false;
         tp.eq.freeze();
         jobSystem.start();

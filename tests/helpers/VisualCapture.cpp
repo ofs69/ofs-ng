@@ -1,14 +1,17 @@
 #include "VisualCapture.h"
 
 #include "Core/Events.h"
+#include "Core/OverlaySettings.h"
 #include "Core/SimulatorSettings.h"
 #include "UI/Theme.h"
 #include "Util/PathUtil.h"
 #include "Video/DummyVideoPlayer.h"
 #include "helpers/TestState.h"
+#include "helpers/TimelineCoords.h"
 #include <SDL3/SDL_timer.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <glad/gl.h>
@@ -74,6 +77,79 @@ bool settleTimelineZoom(ImGuiTestContext *ctx, double span) {
         ctx->Yield();
     }
     return true;
+}
+
+// The Project window's Settings tab, scrolled to the Overlay section, once per frame-rate source: "From
+// video" shows the source selector alone; "Custom" adds the preset and free-entry rate rows.
+void captureProjectOverlay(ImGuiTestContext *ctx, const std::string &directory) {
+    constexpr const char *kProjectWin = "//Project###project_config";
+    auto &events = *getTestState().eventQueue;
+    ctx->MenuClick("//##MainMenuBar/###menu_edit/###menu_project_config");
+    ctx->Yield(3);
+    ctx->WindowResize(kProjectWin, ImVec2(560.f, 900.f));
+    ctx->WindowMove(kProjectWin, ImGui::GetMainViewport()->Pos + ImVec2(120.f, 60.f));
+    ctx->SetRef(kProjectWin);
+    ctx->ItemClick("**/settings_tab");
+    ctx->Yield(3);
+    ImGuiWindow *settings = nullptr;
+    for (ImGuiWindow *w : ImGui::GetCurrentContext()->Windows)
+        if (std::strstr(w->Name, "##settings_scroll") != nullptr)
+            settings = w;
+    IM_CHECK_RETV(settings != nullptr, );
+    ctx->ScrollToBottom(settings->ID);
+
+    const ofs::OverlayState original = getTestState().project->overlay;
+    const auto captureWith = [&](ofs::FrameFpsSource source, const char *name) {
+        ofs::OverlayState ov = original;
+        ov.overlay = ofs::ScriptingOverlay::Frame;
+        ov.frameFpsSource = source;
+        events.push(ofs::OverlaySettingsChangedEvent{ov});
+        ctx->Yield(5);
+        ctx->ScrollToBottom(settings->ID);
+        ctx->Yield(2);
+        IM_CHECK(saveCapture(ctx, directory, name, kProjectWin + 2));
+    };
+    captureWith(ofs::FrameFpsSource::Video, "12-project-overlay-video.png");
+    captureWith(ofs::FrameFpsSource::Custom, "13-project-overlay-custom.png");
+    events.push(ofs::OverlaySettingsChangedEvent{original});
+    ctx->WindowClose(kProjectWin);
+    ctx->Yield(2);
+    ctx->SetRef("");
+}
+
+// Where grid snapping is switched: Preferences › Application › Editing, and the timeline's right-click menu,
+// which carries Snap to grid and Quantize selection to grid beside the overlay grid settings.
+void captureSnapControls(ImGuiTestContext *ctx, const std::string &directory) {
+    constexpr const char *kPrefs = "//Preferences###preferences";
+    auto &events = *getTestState().eventQueue;
+    ctx->MenuClick("//##MainMenuBar/###menu_edit/###menu_preferences");
+    ctx->Yield(3);
+    ctx->WindowResize(kPrefs, ImVec2(760.f, 850.f));
+    ctx->WindowMove(kPrefs, ImGui::GetMainViewport()->Pos + ImVec2(120.f, 80.f));
+    ctx->SetRef(kPrefs);
+    ctx->ItemClick("**/app_tab");
+    ctx->Yield(3);
+    ctx->ScrollToItemY("**/###snap_to_grid");
+    ctx->MouseMoveToPos(ImGui::GetMainViewport()->Pos + ImVec2(1.f, 1.f));
+    ctx->Yield(3);
+    IM_CHECK(saveCapture(ctx, directory, "14-preferences-editing.png", kPrefs + 2));
+    ctx->WindowClose(kPrefs);
+    ctx->Yield(2);
+    ctx->SetRef("");
+
+    ofs::VectorSet<ofs::ScriptAxisAction> actions;
+    for (const ofs::ScriptAxisAction a : {ofs::ScriptAxisAction{1.0, 20}, {1.5, 80}, {2.25, 30}, {3.0, 90}})
+        actions.insert(a);
+    events.push(ofs::CommitAxisActionsEvent{.axis = ofs::StandardAxis::L0, .actions = actions});
+    events.push(ofs::SetAxisSelectionEvent{.axis = ofs::StandardAxis::L0, .selection = actions});
+    events.push(ofs::SeekEvent{2.0});
+    IM_CHECK(settleTimelineZoom(ctx, 4.0));
+    ctx->MouseMoveToPos(timelinePixel(ctx, 2.6, 95));
+    ctx->MouseClick(ImGuiMouseButton_Right);
+    ctx->Yield(5);
+    IM_CHECK(saveCapture(ctx, directory, "15-timeline-context-menu.png"));
+    ctx->KeyPress(ImGuiKey_Escape);
+    ctx->Yield(2);
 }
 
 void captureTimelinePatterns(ImGuiTestContext *ctx, const std::string &directory) {
@@ -242,6 +318,8 @@ unsigned int registerVisualCapture(ImGuiTestEngine *engine, std::string &outputD
         ctx->Yield(5);
         IM_CHECK(saveCapture(ctx, outputDirectory, "11-log-filter.png", "Log###log"));
         ctx->WindowClose("Log###log");
+        captureProjectOverlay(ctx, outputDirectory);
+        captureSnapControls(ctx, outputDirectory);
         captureTimelinePatterns(ctx, outputDirectory);
 
         const auto &io = ImGui::GetIO();

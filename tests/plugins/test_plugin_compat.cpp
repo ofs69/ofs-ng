@@ -20,6 +20,7 @@
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
 #include "Core/ScriptProject.h"
+#include "Format/AppSettings.h"
 #include "Services/BindingSystem.h"
 #include "Services/CommandRegistry.h"
 #include "Services/EffectRegistry.h"
@@ -111,7 +112,8 @@ TEST_SUITE("plugin-compat") {
         RebindState rebind;
         BindingSystem binding{tp.eq, cmdReg, rebind};
         EffectRegistryState effectReg;
-        PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
+        AppSettings appSettings;
+        PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
         tp.eq.freeze();
 
         REQUIRE(pm.init());

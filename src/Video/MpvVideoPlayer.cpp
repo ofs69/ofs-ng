@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <glad/gl.h>
+#include <spdlog/fmt/fmt.h>
 #include <string>
 
 namespace ofs {
@@ -132,6 +133,10 @@ void MpvVideoPlayer::openVideo(const std::string &path) {
     // is applied afterwards as a deferred SeekEvent once the real duration is known.
     cursor.reposition(0.0, 0.0);
     eventQueue.push(DurationChangedEvent{0.0});
+    // Same reasoning as the dimensions above: a file without a frame rate (audio, some VFR containers)
+    // reports container-fps as unavailable, so the previous file's rate must be cleared here.
+    containerFps = 0.0;
+    eventQueue.push(VideoFpsChangedEvent{0.0});
     const char *cmd[] = {"loadfile", path.c_str(), nullptr};
     MpvLoader::mpv_command_async(mpv, 0, cmd);
     // A freshly loaded file must land paused — opening a project should never start playing, even when
@@ -149,6 +154,8 @@ void MpvVideoPlayer::closeVideo() {
     // unload — emit the empty-path transition here so listeners (and the plugin MediaPath cache) clear.
     videoPath.clear();
     eventQueue.push(MediaChangedEvent{videoPath});
+    containerFps = 0.0;
+    eventQueue.push(VideoFpsChangedEvent{0.0});
 }
 
 void MpvVideoPlayer::update(float dt) {
@@ -182,6 +189,10 @@ bool MpvVideoPlayer::isPaused() const {
     return paused;
 }
 
+namespace {
+constexpr double kSeekBiasSeconds = 0.000001;
+} // namespace
+
 void MpvVideoPlayer::setPosition(double seconds) {
     seconds = std::clamp(seconds, 0.0, duration);
     // Capture whether the decoder is already there before reposition() adopts the target as the anchor.
@@ -191,7 +202,11 @@ void MpvVideoPlayer::setPosition(double seconds) {
     cursor.reposition(seconds, duration);
     if (alreadyThere)
         return;
-    std::string posStr = std::to_string(seconds);
+    // An exact seek shows the frame whose display interval contains the target, so a target a hair
+    // before a frame's timestamp shows the previous frame. A snapped seek lands exactly on a frame line,
+    // and both the decimal formatting and the container's own timestamp rounding can put it just short:
+    // send full precision, nudged 1 µs later (far below any frame interval). The cursor keeps `seconds`.
+    const std::string posStr = fmt::format("{:.9f}", seconds + kSeekBiasSeconds);
     const char *cmd[] = {"seek", posStr.c_str(), "absolute+exact", nullptr};
     MpvLoader::mpv_command_async(mpv, 0, cmd);
 }
@@ -308,6 +323,7 @@ void MpvVideoPlayer::processEvents() {
                 break;
             case MpvContainerFps:
                 containerFps = *static_cast<double *>(prop->data);
+                eventQueue.push(VideoFpsChangedEvent{containerFps});
                 break;
             case MpvVolume:
                 volume = static_cast<float>(*static_cast<double *>(prop->data) / 100.0);

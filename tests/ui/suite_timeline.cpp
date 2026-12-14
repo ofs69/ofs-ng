@@ -2,6 +2,7 @@
 #include "Core/ScriptAxisAction.h"
 #include "Core/StandardAxis.h"
 #include "Core/VectorSet.h"
+#include "Format/AppSettings.h"
 #include "UI/DockLayout.h" // ofs::ui::applyDefaultLayout
 #include "helpers/TestState.h"
 #include "helpers/TimelineCoords.h"
@@ -80,6 +81,24 @@ void RegisterTimelineTests(ImGuiTestEngine *e) {
         IM_CHECK_LT(std::abs(proj.playback.cursorPos - 2.0), 0.25); // within a quarter second
     };
 
+    // With snapping on (the default) a click on empty area seeks to the nearest frame line, not the
+    // exact pixel time. The fixture's overlay is Frame with no video, so the grid is 30 fps.
+    IM_REGISTER_TEST(e, "timeline", "click_empty_seeks_onto_frame")->TestFunc = [](ImGuiTestContext *ctx) {
+        loadFixture(ctx);
+        auto &proj = *getTestState().project;
+        IM_CHECK(getTestState().appSettings->snapToGrid);
+        selectL0(ctx);
+        ctx->Yield();
+
+        ctx->MouseMoveToPos(timelinePixel(ctx, /*time=*/2.013, /*pos=*/50));
+        ctx->MouseClick(ImGuiMouseButton_Left);
+        ctx->Yield(2);
+
+        const double frames = proj.playback.cursorPos * 30.0;
+        IM_CHECK_LT(std::abs(frames - std::round(frames)), 1e-6); // exactly on a frame line
+        IM_CHECK_LT(std::abs(proj.playback.cursorPos - 2.013), 0.25);
+    };
+
     // Shift+click on empty script-line area adds an action at the cursor.
     IM_REGISTER_TEST(e, "timeline", "shift_click_adds_action")->TestFunc = [](ImGuiTestContext *ctx) {
         loadFixture(ctx);
@@ -129,6 +148,38 @@ void RegisterTimelineTests(ImGuiTestEngine *e) {
         ctx->Yield(2);
 
         IM_CHECK_NE(proj.axes[0].actions[0].pos, posBefore);
+    };
+
+    // With snapping on (the default) a dragged point follows the cursor frame by frame and lands on a frame
+    // line; dragged past its neighbour it stops on the last free frame before it. The drag addresses its
+    // point by time every frame, so a drag that lost track of where the router snapped it would stall or
+    // leave stray copies behind. Fixture grid: Frame overlay, no video → 30 fps.
+    IM_REGISTER_TEST(e, "timeline", "drag_point_snaps_to_frames")->TestFunc = [](ImGuiTestContext *ctx) {
+        loadFixture(ctx);
+        auto &proj = *getTestState().project;
+        IM_CHECK(getTestState().appSettings->snapToGrid);
+        selectL0(ctx);
+        seedL0(ctx, {{2.0, 50}, {4.0, 50}});
+        // Stored times are whole milliseconds, so a point on a frame line is within half a millisecond of it.
+        const auto onFrame = [](double t) { return std::abs(t - std::round(t * 30.0) / 30.0) < 0.0006; };
+
+        ctx->MouseMoveToPos(timelinePixel(ctx, 2.0, 50));
+        ctx->MouseDown(ImGuiMouseButton_Left);
+        for (const double t : {2.21, 2.47, 2.83, 3.013}) {
+            ctx->MouseMoveToPos(timelinePixel(ctx, t, 50));
+            ctx->Yield(2);
+            IM_CHECK_EQ(proj.axes[0].actions.size(), 2u);
+            IM_CHECK(onFrame(proj.axes[0].actions[0].at));
+            IM_CHECK_LT(std::abs(proj.axes[0].actions[0].at - t), 0.25); // keeps up with the cursor
+        }
+        ctx->MouseMoveToPos(timelinePixel(ctx, 5.0, 50)); // past the neighbour at 4.0
+        ctx->Yield(2);
+        ctx->MouseUp(ImGuiMouseButton_Left);
+        ctx->Yield(2);
+
+        IM_CHECK_EQ(proj.axes[0].actions.size(), 2u);
+        IM_CHECK_LT(std::abs(proj.axes[0].actions[0].at - 119.0 / 30.0), 0.0006); // frame 119, rounded to ms
+        IM_CHECK_EQ(proj.axes[0].actions[1].at, 4.0);
     };
 
     // Holding Alt during a drag locks the X axis (time stays put, only Y moves).
@@ -267,6 +318,47 @@ void RegisterTimelineTests(ImGuiTestEngine *e) {
         ctx->Yield(2);
 
         IM_CHECK_EQ(proj.axes[0].selection.size(), static_cast<size_t>(0));
+    };
+
+    // The context menu's "Quantize selection to grid" moves the selected points onto frame lines.
+    IM_REGISTER_TEST(e, "timeline", "context_menu_quantizes_selection")->TestFunc = [](ImGuiTestContext *ctx) {
+        loadFixture(ctx);
+        auto &proj = *getTestState().project;
+        selectL0(ctx);
+        seedL0(ctx, {{1.012, 20}, {2.519, 80}, {4.012, 50}});
+        ofs::VectorSet<ofs::ScriptAxisAction> sel;
+        sel.insert({1.012, 20});
+        sel.insert({2.519, 80});
+        getTestState().eventQueue->push(ofs::SetAxisSelectionEvent{.axis = ofs::StandardAxis::L0, .selection = sel});
+        ctx->Yield(2);
+
+        ctx->MouseMoveToPos(timelinePixel(ctx, 3.3, 50));
+        ctx->MouseClick(ImGuiMouseButton_Right);
+        ctx->Yield(2);
+        ctx->ItemClick("**/###tl_quantize_selection");
+        ctx->Yield(2);
+
+        const auto &actions = proj.axes[0].actions;
+        IM_CHECK_EQ(actions.size(), 3u);
+        IM_CHECK(actions.contains(ofs::ScriptAxisAction{1.0, 0}));
+        IM_CHECK(actions.contains(ofs::ScriptAxisAction{ofs::snapAuthoredTime(76.0 / 30.0), 0})); // 2.519 → 2.5333
+        IM_CHECK(actions.contains(ofs::ScriptAxisAction{4.012, 0}));                              // unselected
+    };
+
+    // The context menu's "Snap to grid" check item flips the app setting.
+    IM_REGISTER_TEST(e, "timeline", "context_menu_toggles_snap")->TestFunc = [](ImGuiTestContext *ctx) {
+        loadFixture(ctx);
+        const auto *s = getTestState().appSettings;
+        selectL0(ctx);
+        IM_CHECK_EQ(s->snapToGrid, true);
+        for (const bool expected : {false, true}) { // the second pass restores the default
+            ctx->MouseMoveToPos(timelinePixel(ctx, 3.3, 50));
+            ctx->MouseClick(ImGuiMouseButton_Right);
+            ctx->Yield(2);
+            ctx->ItemClick("**/###tl_snap_to_grid");
+            ctx->Yield(2);
+            IM_CHECK_EQ(s->snapToGrid, expected);
+        }
     };
 
     // Right-click opens the timeline context menu (which carries the "Show points" toggle).

@@ -276,6 +276,18 @@ translation = "새 프로젝트에서 메타데이터 표시"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "새 프로젝트를 만들 때마다 메타데이터 편집 창을 자동으로 엽니다."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "편집"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "그리드에 스냅"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "선택한 시간을 오버레이 그리드(동영상의 프레임 또는 템포 박자)에 스냅합니다. 클릭하거나 드래그한 점, 미세 이동, 붙여넣기, 클릭으로 탐색, 프레임 단위 이동에 적용됩니다. 처리 그래프나 플러그인이 만든 점은 정확한 시간을 그대로 유지합니다."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "속도 제한"
@@ -1873,6 +1885,34 @@ translation = "정확히 붙여넣기"
 english     = "Cut"
 translation = "잘라내기"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "선택 항목을 그리드에 퀀타이즈"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "선택 항목을 그리드에 퀀타이즈"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "그리드에 스냅"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "선택 항목을 퀀타이즈했습니다 — {0}개의 점이 다른 점과 같은 그리드 선에 놓여 하나로 병합되었습니다"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "그리드 스냅 전환"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "그리드 스냅 켜짐"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "그리드 스냅 꺼짐"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "모두 선택"
@@ -2618,6 +2658,18 @@ translation = "스크립트 FPS"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "사용자 정의 FPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "프레임 속도"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "동영상에서"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "사용자 정의"
 
 [TlBpm]
 english     = "BPM"

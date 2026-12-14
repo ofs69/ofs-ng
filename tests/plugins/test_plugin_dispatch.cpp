@@ -16,6 +16,7 @@
 #include "Core/Events.h"
 #include "Core/IntentEvents.h"
 #include "Core/ScriptProject.h"
+#include "Format/AppSettings.h"
 #include "Localization/Translator.h"
 #include "Services/BindingSystem.h"
 #include "Services/CommandRegistry.h"
@@ -122,19 +123,21 @@ constexpr double kCultureInvariant = 59000;
 constexpr double kStDuration2 = 60000; // Player additions (Player.cs)
 constexpr double kStMediaLen = 61000;
 constexpr double kStVideoH = 62000;
-constexpr double kDialogs2Ran = 63000;    // Dialogs additions (Dialogs.cs)
-constexpr double kAxisApiOk = 64000;      // axisapi passed-check count (Axes.cs AxisMath/AxisEdit)
-constexpr int kAxisApiChecks = 11;        // ProbePlugin.AxisApiChecks
-constexpr double kFreshRejected = 65000;  // a cross-frame Axis.Actions read was rejected (expected)
-constexpr double kFreshLived = 65001;     // a cross-frame Axis read unexpectedly succeeded (bug)
-constexpr double kScratchOk = 66000;      // a >4096-action axis read grew the scratch buffer and returned all rows
-constexpr double kAbsentRejected = 67000; // + count of absent-axis sub-checks that threw (ProbePlugin.AbsentChecks)
-constexpr int kAbsentChecks = 2;          // ProbePlugin.AbsentChecks (indexer + SetActive)
-constexpr double kAxisApi2Ok = 69000;     // axisapi2 passed-check count (Axes.cs ScriptAction overloads)
-constexpr int kAxisApi2Checks = 7;        // ProbePlugin.AxisApi2Checks
-constexpr double kEditIntentsOk = 70000;  // editintents factory passed-check count (Editing.cs)
-constexpr int kEditIntentsChecks = 14;    // ProbePlugin.EditIntentsChecks
-constexpr double kStepTimeRan = 71000;    // editintents read Host.Editing.StepTime without throwing
+constexpr double kDialogs2Ran = 63000;     // Dialogs additions (Dialogs.cs)
+constexpr double kAxisApiOk = 64000;       // axisapi passed-check count (Axes.cs AxisMath/AxisEdit)
+constexpr int kAxisApiChecks = 11;         // ProbePlugin.AxisApiChecks
+constexpr double kFreshRejected = 65000;   // a cross-frame Axis.Actions read was rejected (expected)
+constexpr double kFreshLived = 65001;      // a cross-frame Axis read unexpectedly succeeded (bug)
+constexpr double kScratchOk = 66000;       // a >4096-action axis read grew the scratch buffer and returned all rows
+constexpr double kAbsentRejected = 67000;  // + count of absent-axis sub-checks that threw (ProbePlugin.AbsentChecks)
+constexpr int kAbsentChecks = 2;           // ProbePlugin.AbsentChecks (indexer + SetActive)
+constexpr double kAxisApi2Ok = 69000;      // axisapi2 passed-check count (Axes.cs ScriptAction overloads)
+constexpr int kAxisApi2Checks = 7;         // ProbePlugin.AxisApi2Checks
+constexpr double kEditIntentsOk = 70000;   // editintents factory passed-check count (Editing.cs)
+constexpr int kEditIntentsChecks = 14;     // ProbePlugin.EditIntentsChecks
+constexpr double kStepTimeRan = 71000;     // editintents read Host.Editing.StepTime without throwing
+constexpr double kGridSnapEnabled = 72000; // gridsnap: + 1 when Editing.IsSnapToGridEnabled
+constexpr double kGridSnapResult = 73000;  // gridsnap: + Editing.SnapToGrid(1.012)
 
 // Number of captured seeks whose value lies in [base, base+1000).
 int channelCount(const std::vector<SeekEvent> &v, double base) {
@@ -167,7 +170,8 @@ struct DotNetFixture {
     RebindState rebind;
     BindingSystem binding{tp.eq, cmdReg, rebind};
     EffectRegistryState effectReg;
-    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
+    AppSettings appSettings;
+    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
     // The interaction-intent routers + their registries: the probe plugin registers an edit mode, a
     // navigator, and a selection mode at OnLoad (RegisterEditModeEvent / RegisterNavigatorEvent /
     // RegisterSelectionModeEvent, drained below); the routers are the sole subscribers, so they own the
@@ -176,8 +180,8 @@ struct DotNetFixture {
     EditModeRegistry editModeReg;
     NavigatorRegistry navReg;
     SelectionModeRegistry selReg;
-    EditIntentRouter editRouter{tp.project, tp.eq, editModeReg};
-    NavigatorRouter navRouter{tp.project, tp.eq, navReg};
+    EditIntentRouter editRouter{tp.project, tp.eq, editModeReg, appSettings};
+    NavigatorRouter navRouter{tp.project, tp.eq, navReg, appSettings};
     SelectIntentRouter selRouter{tp.project, tp.eq, selReg};
     EventCapture<SeekEvent> seeks;
     EventCapture<CommitAxisActionsEvent> commits;
@@ -620,6 +624,29 @@ TEST_CASE("Managed EditIntent factories set the fields named for each gesture ki
     CHECK(sawSeek(fx.seeks.received, kStepTimeRan)); // Editing.StepTime read without throwing
 }
 
+TEST_CASE("A plugin reads the snap preference and snaps a time to the overlay grid") {
+    DotNetFixture fx{"Ofs.ProbePlugin"};
+    REQUIRE_DOTNET(fx);
+    fx.tp.project.overlay.overlay = ScriptingOverlay::Frame;
+    fx.tp.project.overlay.frameFps = 30.0f; // no video: the custom rate is the grid
+
+    fx.pm.firePluginCommand("Ofs.ProbePlugin", "gridsnap");
+    fx.tp.eq.drain();
+    CHECK(channelArg(fx.seeks.received, kGridSnapEnabled) == doctest::Approx(1.0));
+    CHECK(channelArg(fx.seeks.received, kGridSnapResult) == doctest::Approx(1.0)); // 1.012 → frame 30
+
+    // Snapping off: the preference reads false, and SnapToGrid still snaps (an explicit quantize).
+    fx.appSettings.snapToGrid = false;
+    fx.tp.project.overlay.overlay = ScriptingOverlay::Tempo;
+    fx.tp.project.overlay.tempoBpm = 120.0f; // 0.5 s beats
+    fx.tp.project.overlay.tempoMeasureIndex = 2;
+    fx.seeks.received.clear();
+    fx.pm.firePluginCommand("Ofs.ProbePlugin", "gridsnap");
+    fx.tp.eq.drain();
+    CHECK(channelArg(fx.seeks.received, kGridSnapEnabled) == doctest::Approx(0.0));
+    CHECK(channelArg(fx.seeks.received, kGridSnapResult) == doctest::Approx(1.0)); // 1.012 → beat at 1.0
+}
+
 TEST_CASE("Plugin edit mode Replace via the IEnumerable overload applies the listed intents") {
     DotNetFixture fx{"Ofs.ProbePlugin"};
     REQUIRE_DOTNET(fx);
@@ -1031,7 +1058,8 @@ struct NodeStateFixture {
     EffectRegistryState effectReg;
     JobSystem jobSystem;
     ProcessingSystem ps{tp.project, effectReg, tp.scriptReg, tp.eq, jobSystem};
-    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
+    AppSettings appSettings;
+    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
     EventCapture<SeekEvent> seeks; // for the cancellation probe, which reports via Host.Player.Seek
     bool ready = false;
 

@@ -74,6 +74,22 @@ void RegisterConfigTests(ImGuiTestEngine *e) {
         closePrefs(ctx);
     };
 
+    // ── Application tab: Snap to Grid checkbox (on by default) ────────────────────────
+    IM_REGISTER_TEST(e, "config", "app_snap_to_grid_toggle")->TestFunc = [](ImGuiTestContext *ctx) {
+        openAppTab(ctx);
+        const auto *s = getTestState().appSettings;
+        IM_CHECK_EQ(s->snapToGrid, true);
+
+        ctx->ItemClick("**/###snap_to_grid");
+        ctx->Yield(2);
+        IM_CHECK_EQ(s->snapToGrid, false);
+
+        ctx->ItemClick("**/###snap_to_grid"); // restore the default for later suites
+        ctx->Yield(2);
+        IM_CHECK_EQ(s->snapToGrid, true);
+        closePrefs(ctx);
+    };
+
     // ── Application tab: speed-limit checkbox gates the value drag ────────────────────
     IM_REGISTER_TEST(e, "config", "app_speed_limit_toggle")->TestFunc = [](ImGuiTestContext *ctx) {
         openAppTab(ctx);

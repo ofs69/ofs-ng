@@ -46,6 +46,7 @@ UndoSystem::UndoSystem(ScriptProject &project, EventQueue &eq, size_t maxBytes)
             captureTentative();
     });
     eq.on<MoveActionToCurrentTimeEvent>([this](const MoveActionToCurrentTimeEvent &) { captureTentative(); });
+    eq.on<QuantizeSelectionEvent>([this](const QuantizeSelectionEvent &) { captureTentative(); });
     eq.on<AddScratchAxisEvent>([this](const AddScratchAxisEvent &) { captureTentative(); });
     eq.on<ShowMultiAxisEvent>([this](const ShowMultiAxisEvent &) { captureTentative(); });
     eq.on<ShowL0OnlyEvent>([this](const ShowL0OnlyEvent &) { captureTentative(); });

@@ -2,10 +2,12 @@
 
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
+#include "Core/GridSnap.h"
 #include "Core/IntentEvents.h"
 #include "Core/OverlaySettings.h"
 #include "Core/ProjectLifecycleEvents.h"
 #include "Core/ScriptProject.h"
+#include "Format/AppSettings.h"
 #include "Services/EditModeRegistry.h"
 #include "Services/ModeLifecycle.h"
 #include "Services/PluginApi.h"
@@ -73,8 +75,9 @@ void collectEmitted(void *sink, const OfsEditIntent *out) {
 }
 } // namespace
 
-EditIntentRouter::EditIntentRouter(ScriptProject &project, EventQueue &eq, EditModeRegistry &registry)
-    : project(project), eq(eq), registry(registry) {
+EditIntentRouter::EditIntentRouter(ScriptProject &project, EventQueue &eq, EditModeRegistry &registry,
+                                   const AppSettings &settings)
+    : project(project), eq(eq), registry(registry), settings(settings) {
     eq.on<EditRequestEvent>([this](const EditRequestEvent &e) { onEditRequest(e); });
     eq.on<SetActiveEditModeEvent>([this](const SetActiveEditModeEvent &e) { onSetActiveEditMode(e); });
     eq.on<RegisterEditModeEvent>([this](const RegisterEditModeEvent &e) { onRegisterEditMode(e); });
@@ -89,11 +92,13 @@ void EditIntentRouter::onEditRequest(const EditRequestEvent &event) {
     if (event.gesture == GesturePhase::Begin || event.gesture == GesturePhase::OneShot)
         snapshotPending_ = true;
 
+    const EditIntent intent = snapPicked(event.intent);
+
     // A native mode (or an unknown active id — a weak reference whose plugin has gone) resolves the
     // intent directly into its mutation event. A plugin mode gets a say first.
     const EditModeEntry *mode = registry.find(project.activeEditMode);
     if (mode == nullptr || mode->onEditIntent == nullptr) {
-        resolveNative(event.intent);
+        resolveNative(intent);
         return;
     }
 
@@ -101,11 +106,45 @@ void EditIntentRouter::onEditRequest(const EditRequestEvent &event) {
     // implementing only MovePoint governs single-action keyboard moves the same as mouse drags. A
     // multi-action nudge crosses as MoveSelection. Either way Pass falls back to the original nudge, so
     // native resolution stays byte-identical (the synthesized MovePoint is only the mode's lens).
-    if (event.intent.kind == EditIntentKind::MoveSelection && isSingleActionNudge(event.intent)) {
-        consultMode(*mode, synthesizeSingleMove(event.intent), event.intent);
+    if (intent.kind == EditIntentKind::MoveSelection && isSingleActionNudge(intent)) {
+        consultMode(*mode, synthesizeSingleMove(intent), intent);
         return;
     }
-    consultMode(*mode, event.intent, event.intent);
+    consultMode(*mode, intent, intent);
+}
+
+EditIntent EditIntentRouter::snapPicked(const EditIntent &intent) const {
+    const auto grid = pickedTimeGrid(project, settings.snapToGrid);
+    if (!grid)
+        return intent;
+    EditIntent out = intent;
+    switch (intent.kind) {
+    case EditIntentKind::AddPoint:
+        out.time = grid->snap(intent.time);
+        break;
+    case EditIntentKind::Paste:
+        if (!intent.exact)
+            out.time = grid->snap(intent.time);
+        break;
+    case EditIntentKind::MovePoint:
+        out.time = pickedMoveTime(project, true, intent.axis, intent.fromTime, intent.time);
+        break;
+    case EditIntentKind::AddPointAtPlayhead: // the playhead is snapped where it is read, in resolveNative
+    case EditIntentKind::MoveSelection:      // a nudge is resolved against the grid in nudgedTime
+    case EditIntentKind::RemovePoint:        // names an existing point by its own time
+    case EditIntentKind::RemoveSelected:
+        break;
+    }
+    return out;
+}
+
+double EditIntentRouter::nudgedTime(double from, const EditIntent &intent) const {
+    const int reps = std::max(1, intent.reps);
+    if (const auto grid = pickedTimeGrid(project, settings.snapToGrid))
+        return grid->step(from, static_cast<int>(intent.direction), reps);
+    const double dt = static_cast<double>(static_cast<int>(intent.direction) * reps) *
+                      stepTime(project.overlay, project.playback.videoFps);
+    return std::max(0.0, from + dt);
 }
 
 void EditIntentRouter::consultMode(const EditModeEntry &mode, const EditIntent &consult,
@@ -142,6 +181,19 @@ void EditIntentRouter::consultMode(const EditModeEntry &mode, const EditIntent &
     }
 }
 
+std::optional<double> EditIntentRouter::singleNudgeDelta(const EditIntent &intent) const {
+    if (!settings.snapToGrid || !isSingleActionNudge(intent))
+        return std::nullopt;
+    const double from = singleNudgeSource(intent)->at;
+    return nudgedTime(from, intent) - from;
+}
+
+const ScriptAxisAction *EditIntentRouter::singleNudgeSource(const EditIntent &intent) const {
+    const AxisState &a = project.axes[static_cast<size_t>(intent.axis)];
+    return a.selection.size() == 1 ? &(*a.selection.begin())
+                                   : closestActionByTime(a.actions, project.playback.cursorPos);
+}
+
 bool EditIntentRouter::isSingleActionNudge(const EditIntent &intent) const {
     const auto lead = intent.axis;
     if (lead >= StandardAxis::Count)
@@ -157,19 +209,15 @@ bool EditIntentRouter::isSingleActionNudge(const EditIntent &intent) const {
 }
 
 EditIntent EditIntentRouter::synthesizeSingleMove(const EditIntent &intent) const {
-    const AxisState &a = project.axes[static_cast<size_t>(intent.axis)];
-    // isSingleActionNudge guarantees one of these is non-null.
-    const ScriptAxisAction *src =
-        a.selection.size() == 1 ? &(*a.selection.begin()) : closestActionByTime(a.actions, project.playback.cursorPos);
+    // isSingleActionNudge guarantees a source action.
+    const ScriptAxisAction *src = singleNudgeSource(intent);
 
     EditIntent mp{};
     mp.kind = EditIntentKind::MovePoint;
     mp.axis = intent.axis;
     mp.fromTime = src->at;
     if (intent.direction != StepDirection::None) { // time nudge
-        const double dt = static_cast<double>(static_cast<int>(intent.direction) * std::max(1, intent.reps)) *
-                          stepTime(project.overlay);
-        mp.time = std::max(0.0, src->at + dt);
+        mp.time = nudgedTime(src->at, intent);
         mp.pos = src->pos;
     } else { // position nudge
         mp.time = src->at;
@@ -253,7 +301,7 @@ void EditIntentRouter::resolveNative(const EditIntent &intent, bool fanToGroup) 
         if (role >= StandardAxis::Count)
             break;
         eq.push(AddActionAtTimeEvent{.axis = role,
-                                     .time = project.playback.cursorPos,
+                                     .time = pickedPlayheadTime(project, settings.snapToGrid),
                                      .pos = intent.pos,
                                      .snapshot = consumeSnapshot(),
                                      .fanToGroup = fanToGroup});
@@ -284,7 +332,8 @@ void EditIntentRouter::resolveNative(const EditIntent &intent, bool fanToGroup) 
                                            .seekAfter = intent.seekAfter,
                                            .reps = intent.reps,
                                            .snapshot = consumeSnapshot(),
-                                           .fanToGroup = fanToGroup});
+                                           .fanToGroup = fanToGroup,
+                                           .timeDelta = singleNudgeDelta(intent)});
         else
             eq.push(MoveSelectionPositionEvent{
                 .axis = intent.axis, .delta = intent.pos, .snapshot = consumeSnapshot(), .fanToGroup = fanToGroup});

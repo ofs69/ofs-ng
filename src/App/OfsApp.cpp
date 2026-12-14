@@ -329,9 +329,10 @@ bool OfsApp::init() {
 
     bindingSystem = std::make_unique<ofs::BindingSystem>(eventQueue, commandRegistry, rebindState);
     // Sole StepRequestEvent subscriber (the navigation seam); registers in its ctor before freeze().
-    navigatorRouter = std::make_unique<ofs::NavigatorRouter>(scriptProject, eventQueue, navigatorRegistry);
+    navigatorRouter = std::make_unique<ofs::NavigatorRouter>(scriptProject, eventQueue, navigatorRegistry, appSettings);
     // Sole EditRequestEvent subscriber (the editing seam); registers in its ctor before freeze().
-    editIntentRouter = std::make_unique<ofs::EditIntentRouter>(scriptProject, eventQueue, editModeRegistry);
+    editIntentRouter =
+        std::make_unique<ofs::EditIntentRouter>(scriptProject, eventQueue, editModeRegistry, appSettings);
     // Sole SelectRequestEvent subscriber (the selection seam); registers in its ctor before freeze().
     selectIntentRouter = std::make_unique<ofs::SelectIntentRouter>(scriptProject, eventQueue, selectionModeRegistry);
     scriptTimelineWindow = std::make_unique<ofs::ScriptTimelineWindow>();
@@ -416,7 +417,7 @@ bool OfsApp::init() {
     // edit modes therefore appear a frame late; onStartupComplete() re-runs refreshProviderCommands() and
     // loadBindings() so bindings to those commands still resolve.
     pluginManager = std::make_unique<ofs::PluginManager>(scriptProject, eventQueue, player, dummyPlayer,
-                                                         commandRegistry, *bindingSystem, effectRegistry);
+                                                         commandRegistry, *bindingSystem, effectRegistry, appSettings);
 
     // scriptSystem->init() (Roslyn host load) is deferred to onStartupComplete() alongside the plugin
     // host: its handlers registered in the ctor (before freeze), and `ready` gates all use, so script
@@ -1008,7 +1009,8 @@ void OfsApp::renderEditor() {
     }
 
     if (scriptTimelineWindow)
-        scriptTimelineWindow->render(scriptProject, eventQueue, *player, *waveformRenderer, appSettings.speedLimit);
+        scriptTimelineWindow->render(scriptProject, eventQueue, *player, *waveformRenderer, appSettings.speedLimit,
+                                     appSettings.snapToGrid);
     if (videoControlsWindow)
         videoControlsWindow->render(scriptProject, eventQueue, *player, *videoPreview, *previewPopup,
                                     appSettings.speedLimit);

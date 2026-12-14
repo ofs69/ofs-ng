@@ -758,7 +758,7 @@ void VideoControlsWindow::render(const ScriptProject &project, EventQueue &eq, V
             ImGui::SetItemTooltip("%s", Str::VpcStepBack.c_str());
             ImGui::SameLine();
             if (ImGui::Button(ICON_BACKWARD, {btnW, 0.f}))
-                eq.push(SeekEvent{project.playback.cursorPos - seekTime});
+                eq.push(SeekRequestEvent{project.playback.cursorPos - seekTime});
             ImGui::SetItemTooltip("%s", Str::VpcSeekBack.fmt(static_cast<int>(seekTime)));
             ImGui::SameLine();
             bool paused = videoPlayer.isPaused();
@@ -767,7 +767,7 @@ void VideoControlsWindow::render(const ScriptProject &project, EventQueue &eq, V
             ImGui::SetItemTooltip("%s", paused ? Str::VpcPlay.c_str() : Str::VpcPause.c_str());
             ImGui::SameLine();
             if (ImGui::Button(ICON_FORWARD, {btnW, 0.f}))
-                eq.push(SeekEvent{project.playback.cursorPos + seekTime});
+                eq.push(SeekRequestEvent{project.playback.cursorPos + seekTime});
             ImGui::SetItemTooltip("%s", Str::VpcSeekForward.fmt(static_cast<int>(seekTime)));
             ImGui::SameLine();
             if (ImGui::Button(ICON_STEP_FORWARD, {btnW, 0.f}))
@@ -778,7 +778,7 @@ void VideoControlsWindow::render(const ScriptProject &project, EventQueue &eq, V
         ImGui::TableSetColumnIndex(1);
         if (drawTimelineWidget(project, eq, videoPlayer, preview, previewPopup, speedLimit, "###TimelineWidget",
                                &position))
-            eq.push(SeekEvent{static_cast<double>(position * duration)});
+            eq.push(SeekRequestEvent{static_cast<double>(position * duration)});
 
         ImGui::TableSetColumnIndex(2);
         ImGui::AlignTextToFramePadding();

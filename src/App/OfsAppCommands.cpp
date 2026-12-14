@@ -337,6 +337,23 @@ void OfsApp::initCommands() {
                 .intent = {.kind = ofs::EditIntentKind::RemoveSelected, .axis = scriptProject.state.activeAxis}});
         },
         SDLK_X, SDL_KMOD_CTRL);
+    reg(
+        "edit.quantize-selection", "Edit", Str::CmdEditQuantizeSelection,
+        [this](ofs::EventQueue &eq) {
+            const auto role = scriptProject.state.activeAxis;
+            if (role < ofs::StandardAxis::Count)
+                eq.push(ofs::QuantizeSelectionEvent{.axis = role});
+        },
+        SDLK_UNKNOWN, SDL_KMOD_NONE, "frame beat grid snap align round");
+    reg(
+        "edit.toggle-snap", "Edit", Str::CmdEditToggleSnap,
+        [this](ofs::EventQueue &eq) {
+            const bool snap = !appSettings.snapToGrid;
+            eq.push(ofs::ModifyEvent<ofs::AppSettings>{[snap](ofs::AppSettings &s) { s.snapToGrid = snap; }});
+            eq.push(ofs::NotifyEvent{.level = ofs::NotifyLevel::Info,
+                                     .message = snap ? Str::EditSnapOn.c_str() : Str::EditSnapOff.c_str()});
+        },
+        SDLK_UNKNOWN, SDL_KMOD_NONE, "grid frame beat quantize magnet align");
     regBind(
         "edit.select-all", "Edit", Str::CmdEditSelectAll,
         [this](ofs::EventQueue &eq) {

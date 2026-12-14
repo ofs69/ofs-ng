@@ -14,6 +14,12 @@ in the key-binding editor; this page covers the pointer.
   started.
 - **Dragging a band, chapter, or bookmark snaps to the playhead** when the cursor passes
   near it, so you can park it exactly on the current frame.
+- **Snap to grid** (on by default) lands the times you pick on the timeline's overlay grid — the
+  video's frames, or the tempo beats: clicked and dragged points, nudges, pastes, frame steps, and
+  seeking by clicking the timeline or the seek bar. Points made by the processing graph or by plugins
+  keep their exact times. Turn it off from the timeline's right-click menu, *Preferences ›
+  Application › Editing*, or the *Toggle Snap to Grid* command. *Quantize selection to grid* (same
+  menu, or the palette) moves already-placed points onto the grid, whether snapping is on or off.
 - **Middle-click / middle-drag** is reserved for view navigation (pan, reset), never editing.
 - **Right-click** opens a context menu almost everywhere — on a point, band, bookmark, node,
   the video, or empty space. The right-click rows below note only what each menu is *for*.
@@ -72,18 +78,18 @@ first.
 
 | Gesture | Action |
 |---------|--------|
-| Click empty | Seek |
+| Click empty | Seek (to the nearest grid line with Snap to grid) |
 | Shift+click empty | Add point |
 | Click–drag empty | Box-select |
 | Ctrl+drag empty | Add to selection |
 | Click point | Select point + seek |
 | Ctrl+click point | Toggle point selection |
-| Drag point | Move (time + value); stops one slot short of a neighbouring point; never reorders |
+| Drag point | Move (time + value); stops one slot short of a neighbouring point (with Snap to grid, on the last free grid line); never reorders |
 | Alt+drag point | Move value only (locks time) |
 | Middle-drag | Pan |
 | Middle double-click | Clear selection |
 | Scroll | Zoom |
-| Right-click | Context menu |
+| Right-click | Context menu — view toggles, layout, overlay grid, Snap to grid, Quantize selection to grid |
 
 The script-line layout (right-click → *Stacked lines* / *Separate lanes*) sets whether every axis shares one
 band (Overlay) or each gets its own row (Lanes). In **Lanes**, edit gestures still target the active axis
@@ -114,8 +120,8 @@ and fan across its edit group — only the geometry differs (a gesture maps to t
 
 | Gesture | Action |
 |---------|--------|
-| Click | Seek |
-| Click–drag | Scrub |
+| Click | Seek (to the nearest grid line with Snap to grid) |
+| Click–drag | Scrub (frame by frame with Snap to grid) |
 | Right-click | Export heatmap |
 
 ### Bookmark / chapter bar

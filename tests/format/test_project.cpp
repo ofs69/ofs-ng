@@ -121,6 +121,7 @@ Project fullyPopulated() {
 
     p.overlaySettings.overlay = ofs::ScriptingOverlay::Tempo;
     p.overlaySettings.frameFps = 24.0f;
+    p.overlaySettings.frameFpsSource = ofs::FrameFpsSource::Custom; // non-default source round-trips
     p.overlaySettings.tempoBpm = 140.0f;
     p.overlaySettings.tempoOffsetSeconds = 0.25f;
     p.overlaySettings.tempoMeasureIndex = 5;
@@ -213,12 +214,41 @@ TEST_CASE("Project save/load round-trips every serialized field") {
     CHECK(loaded->activeSelectionMode == "ofs.core.peaks");
     CHECK(loaded->timelineLayout == ofs::TimelineLayout::Lanes);
     CHECK(loaded->timelineVisibleTime == doctest::Approx(42.5));
+    CHECK(loaded->overlaySettings.frameFpsSource == ofs::FrameFpsSource::Custom);
     CHECK(loaded->playbackPosition == doctest::Approx(12.5));
     CHECK(loaded->createdAtUnix == 1750000000);
     CHECK(loaded->modifiedAtUnix == 1750050000);
     CHECK(loaded->editSessionCount == 7);
 
     std::filesystem::remove(path);
+}
+
+// Projects saved before the frame-rate source existed carry only frameFps. 30 was the untouched default,
+// so such a project follows the video from now on; any other value was picked on purpose and is kept.
+TEST_CASE("Project::load maps a pre-source frame rate onto the frame-rate source") {
+    auto loadOverlay = [](const char *name, const nlohmann::json &overlay) {
+        const auto path = tempPath(name);
+        writeCbor(path, nlohmann::json{{"ofsProjectVersion", ofs::kProjectFileVersion}, {"overlaySettings", overlay}});
+        auto loaded = Project::load(path);
+        std::filesystem::remove(path);
+        REQUIRE(loaded.has_value());
+        return loaded->overlaySettings;
+    };
+
+    const auto untouched = loadOverlay("ofs_test_fps_old_default.ofp", {{"overlay", "Frame"}, {"frameFps", 30.0}});
+    CHECK(untouched.frameFpsSource == ofs::FrameFpsSource::Video);
+
+    const auto picked = loadOverlay("ofs_test_fps_old_custom.ofp", {{"overlay", "Frame"}, {"frameFps", 25.0}});
+    CHECK(picked.frameFpsSource == ofs::FrameFpsSource::Custom);
+    CHECK(picked.frameFps == doctest::Approx(25.0f));
+
+    // A file that names its source is taken at its word, whatever the rate.
+    const auto namedVideo = loadOverlay("ofs_test_fps_new_video.ofp",
+                                        {{"overlay", "Frame"}, {"frameFps", 25.0}, {"frameFpsSource", "Video"}});
+    CHECK(namedVideo.frameFpsSource == ofs::FrameFpsSource::Video);
+    const auto namedCustom = loadOverlay("ofs_test_fps_new_custom.ofp",
+                                         {{"overlay", "Frame"}, {"frameFps", 30.0}, {"frameFpsSource", "Custom"}});
+    CHECK(namedCustom.frameFpsSource == ofs::FrameFpsSource::Custom);
 }
 
 TEST_CASE("Project::load fills defaults for a sparse document") {
@@ -234,6 +264,7 @@ TEST_CASE("Project::load fills defaults for a sparse document") {
     CHECK(loaded->scriptAxes.empty());
     CHECK(loaded->processingRegions.empty());
     CHECK(loaded->overlaySettings.frameFps == doctest::Approx(30.0f)); // documented default
+    CHECK(loaded->overlaySettings.frameFpsSource == ofs::FrameFpsSource::Video);
     CHECK(loaded->videoPlayerState.resolutionScale == doctest::Approx(1.0f));
     CHECK(loaded->playbackPosition == doctest::Approx(0.0)); // absent → start of timeline
     CHECK(loaded->bookmarkChapters.bookmarks.empty());

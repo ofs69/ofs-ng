@@ -191,6 +191,7 @@ add_executable(ofs-unit-tests
         core/test_vector_set.cpp
         core/test_processing_region.cpp
         core/test_time_slot.cpp
+        core/test_time_grid.cpp
         core/test_speed_limit.cpp
         core/test_processing_graph_ops.cpp
         core/test_frame_allocator.cpp
@@ -210,6 +211,7 @@ add_executable(ofs-unit-tests
         services/test_job_system.cpp
         services/test_project_manager.cpp
         services/test_action_grid.cpp
+        services/test_grid_snapping.cpp
         services/test_project_manager_handlers.cpp
         services/test_axis_grouping.cpp
         services/test_modal_manager.cpp

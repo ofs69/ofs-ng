@@ -167,6 +167,7 @@ void to_json(nlohmann::json &j, const AppSettings &s) {
                                 {"hwdecEnabled", s.hwdecEnabled},
                                 {"showTimelinePreview", s.showTimelinePreview},
                                 {"pauseOnSeek", s.pauseOnSeek},
+                                {"snapToGrid", s.snapToGrid},
                                 {"maxFps", s.maxFps},
                                 {"autoBackupEnabled", s.autoBackupEnabled},
                                 {"backupKeepCount", s.backupKeepCount},
@@ -204,6 +205,9 @@ void from_json(const nlohmann::json &j, AppSettings &s) {
     s.hwdecEnabled = j.value("hwdecEnabled", true);
     s.showTimelinePreview = j.value("showTimelinePreview", false);
     s.pauseOnSeek = j.value("pauseOnSeek", true);
+    // COMPAT(2026-12-14): settings written before grid snapping existed have no key; snapping starts on,
+    // like a fresh install. Retire once no pre-snapping settings files remain.
+    s.snapToGrid = j.value("snapToGrid", true);
     s.maxFps = j.value("maxFps", 0);
     s.autoBackupEnabled = j.value("autoBackupEnabled", true);
     s.backupKeepCount = std::clamp(j.value("backupKeepCount", 10), 5, 20);

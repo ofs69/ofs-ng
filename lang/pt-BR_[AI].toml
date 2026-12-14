@@ -276,6 +276,18 @@ translation = "Mostrar metadados para novos projetos"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Abre automaticamente a janela de Metadados sempre que você cria um novo projeto."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Edição"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Encaixar na grade"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Encaixa os tempos que você escolhe na grade da sobreposição: os quadros do vídeo ou as batidas do tempo. Vale para pontos clicados e arrastados, deslocamentos, colagem, busca por clique e avanço quadro a quadro. Pontos criados pelo grafo de processamento ou por plugins mantêm seus tempos exatos."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Limite de velocidade"
@@ -1873,6 +1885,34 @@ translation = "Colar Exato"
 english     = "Cut"
 translation = "Recortar"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Quantizar a seleção na grade"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Quantizar a seleção na grade"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Encaixar na grade"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Seleção quantizada — {0} ponto(s) caíram na mesma linha da grade que outro e foram mesclados a ele"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Alternar encaixe na grade"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Encaixe na grade ativado"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Encaixe na grade desativado"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Selecionar Tudo"
@@ -2618,6 +2658,18 @@ translation = "FPS do script"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "FPS personalizado"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Taxa de quadros"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "Do vídeo"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Personalizada"
 
 [TlBpm]
 english     = "BPM"

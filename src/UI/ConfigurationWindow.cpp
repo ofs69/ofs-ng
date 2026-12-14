@@ -421,6 +421,17 @@ void ConfigurationWindow::renderApplicationTab(EventQueue &eq) {
     }
     ImGui::Spacing();
 
+    // --- Editing ---
+    ImGui::SeparatorText(Str::PrefEditingSection);
+    {
+        bool snapToGrid = appSettings.snapToGrid;
+        if (labeledCheckbox(Str::PrefSnapToGrid, "###snap_to_grid", &snapToGrid))
+            eq.push(ModifyEvent<AppSettings>{[snapToGrid](AppSettings &s) { s.snapToGrid = snapToGrid; }});
+        ImGui::SameLine();
+        ofs::ui::helpMarker(Str::PrefSnapToGridHint.c_str());
+    }
+    ImGui::Spacing();
+
     // --- Speed limit ---
     ImGui::SeparatorText(Str::PrefSpeedLimitSection);
     if (beginForm("##speed_limit_form")) {

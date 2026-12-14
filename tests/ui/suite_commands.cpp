@@ -77,6 +77,22 @@ void RegisterCommandsTests(ImGuiTestEngine *e) {
         IM_CHECK_LT(std::abs(proj.playback.cursorPos - dur), 0.01);
     };
 
+    // The snap toggle flips the app setting each run and confirms the new state with a toast.
+    IM_REGISTER_TEST(e, "commands", "edit_toggle_snap")->TestFunc = [](ImGuiTestContext *ctx) {
+        loadFixture(ctx);
+        const auto *s = getTestState().appSettings;
+        IM_CHECK_EQ(s->snapToGrid, true);
+        IM_CHECK(getTestState().commandRegistry->find("edit.toggle-snap") != nullptr);
+
+        run("edit.toggle-snap");
+        ctx->Yield(2);
+        IM_CHECK_EQ(s->snapToGrid, false);
+
+        run("edit.toggle-snap");
+        ctx->Yield(2);
+        IM_CHECK_EQ(s->snapToGrid, true);
+    };
+
     IM_REGISTER_TEST(e, "commands", "player_play_pause_toggles")->TestFunc = [](ImGuiTestContext *ctx) {
         loadFixture(ctx);
         auto *player = getTestState().videoPlayer;

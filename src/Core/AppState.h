@@ -7,6 +7,9 @@ namespace ofs {
 // (e.g. PluginManager's C-ABI host functions) can read it from ScriptProject.
 struct PlaybackState {
     double cursorPos = 0.0;
+    // The loaded media's frame rate (mpv container-fps); 0 while nothing is loaded or the rate is
+    // unknown. Transient: a property of the media, re-reported on every load, never saved.
+    double videoFps = 0.0;
 };
 
 struct AppState {

@@ -123,6 +123,19 @@ multi-action nudge arrives as `MoveSelection`. And the per-gesture snapshot latc
 into one undo step is host-stamped on the emitted mutations (see *Axis mutation* above) — never the mode's
 concern.
 
+**Grid snapping is a property of the request, not of the data.** With the *Snap to grid* app setting on (the
+default), the routers move the coordinates a person *picks* onto the overlay grid (video frames or tempo beats)
+before anything else sees them: `EditIntentRouter` snaps an added point, a drag destination (bounded by the
+last free line before a neighbour), a paste anchor and the playhead an add resolves to, and resolves a
+single-action time nudge to the adjacent line; `NavigatorRouter` snaps frame steps and the free-pick seeks
+that arrive as `SeekRequestEvent` (a timeline click, the seek bar, the ±seek buttons). A mode therefore sees
+the snapped request, and its `Pass` fallback applies it — but the intents a mode emits, and everything that
+never crosses a router (`CommitAxisActionsEvent`, baked graph output, script nodes), keep their exact times,
+so algorithmic generation is never quantized behind its back. The pure rules live in `Core/GridSnap.h`; the
+timeline calls the same `pickedMoveTime` to predict where a dragged point lands, because a drag names its
+point by time on every frame. Quantizing existing points is a separate, explicit request
+(`QuantizeSelectionEvent`) that applies whatever the setting says.
+
 **Lifecycle — the active selection is weak.** The three active ids (`activeEditMode`/`activeNavigator`/
 `activeSelectionMode`, defaulting to `native`/`follow-overlay`/`native`) are project state, serialized with
 the project and written directly by the routers (they are non-axis fields). As a *tool* selection rather than

@@ -276,6 +276,18 @@ translation = "Показывать метаданные для новых пр�
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Автоматически открывает окно метаданных при каждом создании нового проекта."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Редактирование"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Привязка к сетке"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Привязывает выбранные вами моменты к сетке наложения — к кадрам видео или долям темпа. Действует для точек, поставленных щелчком и перетаскиванием, сдвигов, вставки, перехода щелчком и покадровых шагов. Точки, созданные графом обработки или плагинами, сохраняют точное время."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Ограничение скорости"
@@ -1873,6 +1885,34 @@ translation = "Вставить точно"
 english     = "Cut"
 translation = "Вырезать"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Квантовать выделение по сетке"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Квантовать выделение по сетке"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Привязка к сетке"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Выделение квантовано — точки ({0}) попали на ту же линию сетки, что и другая точка, и были объединены с ней"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Переключить привязку к сетке"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Привязка к сетке включена"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Привязка к сетке выключена"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Выделить всё"
@@ -2618,6 +2658,18 @@ translation = "FPS скрипта"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "Произвольный FPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Частота кадров"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "Из видео"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Произвольная"
 
 [TlBpm]
 english     = "BPM"

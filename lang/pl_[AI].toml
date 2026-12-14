@@ -276,6 +276,18 @@ translation = "Pokaż metadane dla nowych projektów"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Automatycznie otwiera okno Metadanych przy każdym utworzeniu nowego projektu."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Edycja"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Przyciągaj do siatki"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Przyciąga wybierane czasy do siatki nakładki — klatek wideo lub uderzeń tempa. Dotyczy klikanych i przeciąganych punktów, przesunięć, wklejania, przewijania kliknięciem oraz kroków o klatkę. Punkty utworzone przez graf przetwarzania lub wtyczki zachowują dokładne czasy."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Limit prędkości"
@@ -1873,6 +1885,34 @@ translation = "Wklej dokładnie"
 english     = "Cut"
 translation = "Wytnij"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Kwantyzuj zaznaczenie do siatki"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Kwantyzuj zaznaczenie do siatki"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Przyciągaj do siatki"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Skwantyzowano zaznaczenie — punkty ({0}) trafiły na tę samą linię siatki co inny punkt i zostały z nim scalone"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Przełącz przyciąganie do siatki"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Przyciąganie do siatki włączone"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Przyciąganie do siatki wyłączone"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Zaznacz wszystko"
@@ -2618,6 +2658,18 @@ translation = "FPS skryptu"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "Własne FPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Liczba klatek"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "Z wideo"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Własna"
 
 [TlBpm]
 english     = "BPM"

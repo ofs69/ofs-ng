@@ -2,10 +2,12 @@
 
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
+#include "Core/GridSnap.h"
 #include "Core/IntentEvents.h"
 #include "Core/OverlaySettings.h"
 #include "Core/ProjectLifecycleEvents.h"
 #include "Core/ScriptProject.h"
+#include "Format/AppSettings.h"
 #include "Services/ModeLifecycle.h"
 #include "Services/NavigatorRegistry.h"
 #include "Services/PluginApi.h"
@@ -22,33 +24,22 @@
 namespace ofs {
 
 namespace {
-// Time-equality tolerance (seconds) for step resolution: treat the caret as "on" a grid line / action
-// within this slop so a step always moves off it rather than snapping back to the current position.
+// Time-equality tolerance (seconds) for action stepping: treat the caret as "on" an action within this
+// slop so a step always moves off it rather than landing back on the current position.
 constexpr double kStepEpsilon = 0.001;
 
 // Frame channel: turn a Step into an absolute target by deferring to the current overlay. Always lands
-// somewhere, so it returns a value.
-double resolveFrameStep(const ScriptProject &project, const StepRequestEvent &event) {
+// somewhere, so it returns a value. The tempo grid is always stepped line to line; the frame grid is too
+// when snapping is on, and otherwise moves one frame interval from wherever the cursor is.
+double resolveFrameStep(const ScriptProject &project, const StepRequestEvent &event, bool snap) {
     const auto &modeState = project.overlay;
     const double currentTime = project.playback.cursorPos;
-    double nextTime = currentTime;
-
+    const int direction = static_cast<int>(event.direction);
     const int reps = std::max(1, event.reps);
-    if (modeState.overlay == ScriptingOverlay::Frame) {
-        const double frameTime = 1.0 / static_cast<double>(modeState.frameFps);
-        nextTime = currentTime + static_cast<double>(static_cast<int>(event.direction) * reps) * frameTime;
-    } else if (modeState.overlay == ScriptingOverlay::Tempo) {
-        const double beatTime = tempoBeatTime(modeState);
-        const auto offset = static_cast<double>(modeState.tempoOffsetSeconds);
-        // Snap reps grid lines away in the step direction, honoring the beat offset.
-        const double idx = (currentTime - offset) / beatTime;
-        double beatIdx = event.direction == StepDirection::Forward ? std::floor(idx) + reps : std::ceil(idx) - reps;
-        nextTime = beatIdx * beatTime + offset;
-        // If we landed exactly where we already are (caret was on a grid line), advance one more.
-        if (std::abs(nextTime - currentTime) <= kStepEpsilon)
-            nextTime += static_cast<double>(static_cast<int>(event.direction)) * beatTime;
-    }
-    return std::max(0.0, nextTime);
+    const TimeGrid grid = overlayGrid(modeState, project.playback.videoFps);
+    if (snap || modeState.overlay == ScriptingOverlay::Tempo)
+        return grid.step(currentTime, direction, reps);
+    return std::max(0.0, currentTime + static_cast<double>(direction * reps) * grid.interval);
 }
 
 // Action channel: step to the reps-th adjacent action on the active axis. nullopt when there is no such
@@ -118,11 +109,11 @@ std::optional<std::pair<double, StandardAxis>> resolveActionStepAllAxes(const Sc
 // the landed time and the axis to activate. Frame/Action stepping keeps the active axis; ActionAllAxes
 // lands on whichever axis owns the nearest action and reports it, so the caller can switch to it.
 std::optional<std::pair<double, StandardAxis>> resolveNativeStep(const ScriptProject &project,
-                                                                 const StepRequestEvent &event) {
+                                                                 const StepRequestEvent &event, bool snap) {
     const StandardAxis active = project.state.activeAxis;
     switch (event.granularity) {
     case StepGranularity::Frame:
-        return std::pair{resolveFrameStep(project, event), active};
+        return std::pair{resolveFrameStep(project, event, snap), active};
     case StepGranularity::Action:
         if (const auto t = resolveActionStep(project, event))
             return std::pair{*t, active};
@@ -145,9 +136,11 @@ void pushSeek(EventQueue &eq, StandardAxis activeAxis, double time, StandardAxis
 }
 } // namespace
 
-NavigatorRouter::NavigatorRouter(ScriptProject &project, EventQueue &eq, NavigatorRegistry &registry)
-    : project(project), eq(eq), registry(registry) {
+NavigatorRouter::NavigatorRouter(ScriptProject &project, EventQueue &eq, NavigatorRegistry &registry,
+                                 const AppSettings &settings)
+    : project(project), eq(eq), registry(registry), settings(settings) {
     eq.on<StepRequestEvent>([this](const StepRequestEvent &e) { onStepRequest(e); });
+    eq.on<SeekRequestEvent>([this](const SeekRequestEvent &e) { onSeekRequest(e); });
     eq.on<SetActiveNavigatorEvent>([this](const SetActiveNavigatorEvent &e) { onSetActiveNavigator(e); });
     eq.on<RegisterNavigatorEvent>([this](const RegisterNavigatorEvent &e) { onRegisterNavigator(e); });
     eq.on<UnregisterNavigatorsEvent>([this](const UnregisterNavigatorsEvent &e) { onUnregisterNavigators(e); });
@@ -155,7 +148,7 @@ NavigatorRouter::NavigatorRouter(ScriptProject &project, EventQueue &eq, Navigat
 }
 
 void NavigatorRouter::pushNativeStep(const StepRequestEvent &event) {
-    if (const auto r = resolveNativeStep(project, event))
+    if (const auto r = resolveNativeStep(project, event, settings.snapToGrid))
         pushSeek(eq, project.state.activeAxis, r->first, r->second);
 }
 
@@ -192,6 +185,13 @@ void NavigatorRouter::onStepRequest(const StepRequestEvent &event) {
     default:
         break; // Nav.None → no movement
     }
+}
+
+void NavigatorRouter::onSeekRequest(const SeekRequestEvent &event) {
+    double time = std::max(0.0, event.time);
+    if (const auto grid = pickedTimeGrid(project, settings.snapToGrid))
+        time = grid->snap(time);
+    eq.push(SeekEvent{time});
 }
 
 void NavigatorRouter::onSetActiveNavigator(const SetActiveNavigatorEvent &event) {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Core/TimeGrid.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <nlohmann/json_fwd.hpp>
@@ -26,11 +28,19 @@ inline constexpr const char *kTempoSubdivisionNames[kTempoSubdivisionCount] = {
     "1/1 (measure)", "1/2", "1/4", "1/8", "1/12", "1/16", "1/24", "1/32", "1/48", "1/64",
 };
 
+// Where the Frame overlay takes its rate from: the loaded video's own frame rate, or the project's
+// `frameFps`. Persisted by name; see effectiveFrameFps for the fallback when no video rate is known.
+enum class FrameFpsSource : int32_t {
+    Video,
+    Custom,
+};
+
 struct OverlayState {
     ScriptingOverlay overlay = ScriptingOverlay::Frame;
 
     // Frame Overlay Settings
-    float frameFps = 30.0f;
+    FrameFpsSource frameFpsSource = FrameFpsSource::Video;
+    float frameFps = 30.0f; // the Custom rate, and the fallback while no video rate is known
 
     // Tempo Overlay Settings
     float tempoBpm = 120.0f;
@@ -45,18 +55,40 @@ inline double tempoBeatTime(const OverlayState &s) {
     return (60.0 / static_cast<double>(s.tempoBpm)) * kTempoBeatMultiples[mi];
 }
 
+// The tempo overlay's lines: one per beat subdivision, phase-shifted by the beat offset.
+inline TimeGrid tempoGrid(const OverlayState &s) {
+    return {.interval = tempoBeatTime(s), .origin = static_cast<double>(s.tempoOffsetSeconds)};
+}
+
+// The Frame overlay's rate in frames per second. `videoFps` is the loaded media's rate at full precision
+// (ScriptProject::playback.videoFps; 0 while no media is loaded or its rate is unknown). Following the
+// video uses that value directly rather than the float `frameFps`, so an NTSC rate stays exact
+// (30000/1001) and the grid doesn't drift off the real frames over a long video.
+inline double effectiveFrameFps(const OverlayState &s, double videoFps) {
+    if (s.frameFpsSource == FrameFpsSource::Video && videoFps > 0.0)
+        return videoFps;
+    return s.frameFps > 0.0f ? static_cast<double>(s.frameFps) : 30.0;
+}
+
+// The active overlay's lines: frame boundaries at the effective frame rate, or the tempo grid. This is
+// the grid user-picked times snap to.
+inline TimeGrid overlayGrid(const OverlayState &s, double videoFps) {
+    if (s.overlay == ScriptingOverlay::Tempo)
+        return tempoGrid(s);
+    return TimeGrid::frames(effectiveFrameFps(s, videoFps));
+}
+
 // Seconds one move/step travels under the active overlay: a frame interval, or a tempo beat. This is the
-// unit a time-nudge (MoveSelectionTime) advances selected points by. The Frame navigator channel resolves
-// its *playhead* step itself (NavigatorRouter::resolveFrameStep) — it snaps to the grid in Tempo mode
-// rather than adding a delta, so it shares only tempoBeatTime() with this, not stepTime() as a whole.
-inline double stepTime(const OverlayState &s) {
+// unit a multi-point time-nudge (MoveSelectionTime) shifts the selection by. Stepping the playhead, and
+// nudging a single point with grid snapping on, move from line to line of overlayGrid() instead.
+inline double stepTime(const OverlayState &s, double videoFps) {
     switch (s.overlay) {
     case ScriptingOverlay::Frame:
-        return 1.0 / static_cast<double>(s.frameFps);
+        return 1.0 / effectiveFrameFps(s, videoFps);
     case ScriptingOverlay::Tempo:
         return tempoBeatTime(s);
     }
-    return 1.0 / static_cast<double>(s.frameFps); // unreachable (enum is exhaustive); matches Frame default
+    return 1.0 / effectiveFrameFps(s, videoFps); // unreachable (enum is exhaustive); matches Frame default
 }
 
 void to_json(nlohmann::json &j, const OverlayState &s);

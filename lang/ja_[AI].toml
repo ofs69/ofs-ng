@@ -276,6 +276,18 @@ translation = "新規プロジェクトでメタデータを表示"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "新しいプロジェクトを作成するたびに、メタデータ編集ウィンドウを自動的に開きます。"
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "編集"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "グリッドにスナップ"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "選んだ時刻をオーバーレイのグリッド（動画のフレーム、またはテンポの拍）にスナップします。クリックやドラッグした点、ナッジ、貼り付け、クリックによるシーク、フレーム送りに適用されます。処理グラフやプラグインが作成した点は正確な時刻のままです。"
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "速度制限"
@@ -1873,6 +1885,34 @@ translation = "正確に貼り付け"
 english     = "Cut"
 translation = "切り取り"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "選択範囲をグリッドにクオンタイズ"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "選択範囲をグリッドにクオンタイズ"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "グリッドにスナップ"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "選択範囲をクオンタイズしました — {0} 個の点が他の点と同じグリッド線に重なったため統合されました"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "グリッドへのスナップを切り替え"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "グリッドへのスナップ: オン"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "グリッドへのスナップ: オフ"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "すべて選択"
@@ -2618,6 +2658,18 @@ translation = "スクリプトFPS"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "カスタムFPS"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "フレームレート"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "動画から"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "カスタム"
 
 [TlBpm]
 english     = "BPM"

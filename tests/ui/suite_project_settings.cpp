@@ -89,15 +89,40 @@ void RegisterProjectSettingsTests(ImGuiTestEngine *e) {
         closeWindow(ctx);
     };
 
-    // ── Overlay FPS drag (Frame mode) writes frameFps ─────────────────────────────────
+    // ── Overlay frame-rate source: follows the video, or a custom rate ──────────────
+    // The fixture predates the source field and stores the old 30 fps default, so loading it must
+    // land on "From video" — the backward-compatibility mapping, exercised through the real load path.
+    // The custom rate rows only exist while the source is Custom.
+    IM_REGISTER_TEST(e, "projectsettings", "overlay_fps_source")->TestFunc = [](ImGuiTestContext *ctx) {
+        openSettingsTab(ctx);
+        auto &proj = *getTestState().project;
+        IM_CHECK(proj.overlay.frameFpsSource == ofs::FrameFpsSource::Video);
+        IM_CHECK_EQ(ctx->ItemExists("**/###ov_custom_fps"), false);
+        IM_CHECK_EQ(ctx->ItemExists("**/###ov_fps_preset"), false);
+
+        comboPick(ctx, "##overlay_form/###ov_fps_source", "**/ov_fps_custom");
+        IM_CHECK(proj.overlay.frameFpsSource == ofs::FrameFpsSource::Custom);
+        IM_CHECK_EQ(ctx->ItemExists("**/###ov_custom_fps"), true);
+
+        comboPick(ctx, "##overlay_form/###ov_fps_source", "**/ov_fps_video"); // restore
+        IM_CHECK(proj.overlay.frameFpsSource == ofs::FrameFpsSource::Video);
+        IM_CHECK_EQ(ctx->ItemExists("**/###ov_custom_fps"), false);
+        closeWindow(ctx);
+    };
+
+    // ── Overlay FPS drag (Frame mode, custom rate) writes frameFps ────────────────────
     IM_REGISTER_TEST(e, "projectsettings", "overlay_fps_drag")->TestFunc = [](ImGuiTestContext *ctx) {
         openSettingsTab(ctx);
         auto &proj = *getTestState().project;
         IM_CHECK_LT(std::abs(proj.overlay.frameFps - 30.f), 0.01f); // fixture default
 
+        comboPick(ctx, "##overlay_form/###ov_fps_source", "**/ov_fps_custom");
         ctx->ItemInputValue("**/###ov_custom_fps", 60.f);
         ctx->Yield(2);
         IM_CHECK_LT(std::abs(proj.overlay.frameFps - 60.f), 0.5f);
+
+        ctx->ItemInputValue("**/###ov_custom_fps", 30.f); // restore
+        comboPick(ctx, "##overlay_form/###ov_fps_source", "**/ov_fps_video");
         closeWindow(ctx);
     };
 

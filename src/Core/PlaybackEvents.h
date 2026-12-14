@@ -72,6 +72,11 @@ struct DurationChangedEvent {
     double duration;
 };
 
+// The loaded media's frame rate changed; 0 when a new file starts loading or the media closes.
+struct VideoFpsChangedEvent {
+    double fps;
+};
+
 struct SimulatorPositionChangedEvent {
     SimulatorState state;
 };

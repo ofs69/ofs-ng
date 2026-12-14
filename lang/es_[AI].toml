@@ -276,6 +276,18 @@ translation = "Mostrar metadatos en proyectos nuevos"
 english     = "Automatically open the Metadata editor window each time you create a new project."
 translation = "Abre automáticamente la ventana de Metadatos cada vez que creas un proyecto nuevo."
 
+[PrefEditingSection]
+english     = "Editing"
+translation = "Edición"
+
+[PrefSnapToGrid]
+english     = "Snap to grid"
+translation = "Ajustar a la cuadrícula"
+
+[PrefSnapToGridHint]
+english     = "Snap the times you pick to the overlay grid — the video's frames, or the tempo beats. Applies to clicked and dragged points, nudges, pasting, seeking by clicking, and frame steps. Points made by the processing graph or by plugins keep their exact times."
+translation = "Ajusta los tiempos que eliges a la cuadrícula de la superposición: los fotogramas del vídeo o los pulsos del tempo. Se aplica a los puntos que haces clic y arrastras, los desplazamientos, el pegado, los saltos con clic y los avances por fotograma. Los puntos creados por el grafo de procesamiento o por complementos conservan sus tiempos exactos."
+
 [PrefSpeedLimitSection]
 english     = "Speed Limit"
 translation = "Límite de velocidad"
@@ -1873,6 +1885,34 @@ translation = "Pegar exacto"
 english     = "Cut"
 translation = "Cortar"
 
+[CmdEditQuantizeSelection]
+english     = "Quantize Selection to Grid"
+translation = "Cuantizar la selección a la cuadrícula"
+
+[TlQuantizeSelection]
+english     = "Quantize selection to grid"
+translation = "Cuantizar la selección a la cuadrícula"
+
+[TlSnapToGrid]
+english     = "Snap to grid"
+translation = "Ajustar a la cuadrícula"
+
+[EditQuantizeMerged]
+english     = "Quantized the selection — {0} point(s) shared a grid line with another and were merged into it"
+translation = "Selección cuantizada: {0} punto(s) compartían una línea de la cuadrícula con otro y se fusionaron con él"
+
+[CmdEditToggleSnap]
+english     = "Toggle Snap to Grid"
+translation = "Alternar ajuste a la cuadrícula"
+
+[EditSnapOn]
+english     = "Snap to grid on"
+translation = "Ajuste a la cuadrícula activado"
+
+[EditSnapOff]
+english     = "Snap to grid off"
+translation = "Ajuste a la cuadrícula desactivado"
+
 [CmdEditSelectAll]
 english     = "Select All"
 translation = "Seleccionar todo"
@@ -2618,6 +2658,18 @@ translation = "FPS del script"
 [TlCustomFps]
 english     = "Custom FPS"
 translation = "FPS personalizado"
+
+[TlFpsSource]
+english     = "Frame rate"
+translation = "Velocidad de fotogramas"
+
+[TlFpsFromVideo]
+english     = "From video"
+translation = "Del vídeo"
+
+[TlFpsCustom]
+english     = "Custom"
+translation = "Personalizada"
 
 [TlBpm]
 english     = "BPM"

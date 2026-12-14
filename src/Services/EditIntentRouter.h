@@ -1,13 +1,16 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 namespace ofs {
 
 class EventQueue;
 class EditModeRegistry;
+struct AppSettings;
 struct ScriptProject;
 struct EditIntent;
+struct ScriptAxisAction;
 struct EditModeEntry;
 struct EditRequestEvent;
 struct SetActiveEditModeEvent;
@@ -37,7 +40,7 @@ enum class GesturePhase;
 // to native, while the stored authored id (ScriptProject::storedEditMode) is preserved for a re-save.
 class EditIntentRouter {
   public:
-    EditIntentRouter(ScriptProject &project, EventQueue &eq, EditModeRegistry &registry);
+    EditIntentRouter(ScriptProject &project, EventQueue &eq, EditModeRegistry &registry, const AppSettings &settings);
 
   private:
     void onEditRequest(const EditRequestEvent &event);
@@ -50,6 +53,25 @@ class EditIntentRouter {
     // differ only for a single-action MoveSelection, where the mode sees a MovePoint but Pass resolves the
     // original nudge so native behavior is byte-identical).
     void consultMode(const EditModeEntry &mode, const EditIntent &consult, const EditIntent &nativeFallback);
+
+    // With grid snapping on, the request as the person meant it: the times they picked (an added point,
+    // a drag destination, a paste anchor) moved onto the overlay grid. This runs before any mode sees the
+    // request, so a mode — and its Pass fallback — gets the snapped coordinates, while the intents a mode
+    // emits are applied as they are.
+    EditIntent snapPicked(const EditIntent &intent) const;
+
+    // The time a single-action time nudge moves `from` to: the adjacent grid line(s) with snapping on,
+    // else `from` shifted by whole step intervals.
+    double nudgedTime(double from, const EditIntent &intent) const;
+
+    // For a time nudge that moves one action with grid snapping on: the shift that lands it on the
+    // adjacent grid line, which depends on where that action sits. nullopt for a multi-action nudge (a
+    // rigid shift that keeps the selection's spacing) and with snapping off.
+    std::optional<double> singleNudgeDelta(const EditIntent &intent) const;
+
+    // The action a single-action nudge moves: the one selected, or with no selection the one nearest the
+    // playhead. Non-null whenever isSingleActionNudge holds.
+    const ScriptAxisAction *singleNudgeSource(const EditIntent &intent) const;
 
     // True when a MoveSelection nudge moves exactly one action on its lead axis (one selected, or — with no
     // selection — the action nearest the playhead). Such a nudge is presented to the mode as a MovePoint.
@@ -78,6 +100,7 @@ class EditIntentRouter {
     ScriptProject &project;
     EventQueue &eq;
     EditModeRegistry &registry;
+    const AppSettings &settings;
 
     // True between a gesture's boundary (Begin/OneShot) and the first mutation it yields; that mutation
     // takes snapshot=true and clears the latch, so the rest of the gesture coalesces.

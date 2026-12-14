@@ -121,6 +121,7 @@ class ProjectManager {
     void onMoveSelectionPosition(const MoveSelectionPositionEvent &event);
     void onMoveSelectionTime(const MoveSelectionTimeEvent &event);
     void onMoveActionToCurrentTime(const MoveActionToCurrentTimeEvent &event);
+    void onQuantizeSelection(const QuantizeSelectionEvent &event);
     void onPasteActions(const PasteActionsEvent &event);
     void onRemoveActionAtTime(const RemoveActionAtTimeEvent &event);
     void onMoveAction(const MoveActionEvent &event);
@@ -174,6 +175,7 @@ class ProjectManager {
     // The seek is deferred to here because the load fires LoadVideoEvent asynchronously: at load time
     // the player's duration is still 0, so a SeekEvent would clamp the target to 0.
     void onDurationChanged(const DurationChangedEvent &event);
+    void onVideoFpsChanged(const VideoFpsChangedEvent &event);
 
     // Metadata, bookmarks/chapters, simulator settings and video-player settings are handled inline
     // via on<ModifyEvent<T>>() lambdas registered in the constructor (see ModifyEvent<T>).

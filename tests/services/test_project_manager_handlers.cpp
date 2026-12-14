@@ -43,6 +43,9 @@ using ofs::test::TestProject;
 
 namespace {
 
+// App settings at their defaults, for a router a test builds on its own.
+const AppSettings kDefaultSettings{};
+
 // Fixture wiring a ProjectManager (and an UndoSystem ahead of it, so undoable mutations snapshot
 // correctly) over a fresh TestProject. Auto-backup is off so update() never schedules a write.
 struct PMFixture {
@@ -65,7 +68,8 @@ struct PMFixture {
 
     PMFixture()
         : undo(tp.project, tp.eq), pm(tp.project, tp.eq, appSettings, exportMemory, jobSystem, effectReg),
-          nav(tp.project, tp.eq, navReg), edit(tp.project, tp.eq, editReg), sel(tp.project, tp.eq, selReg) {
+          nav(tp.project, tp.eq, navReg, appSettings), edit(tp.project, tp.eq, editReg, appSettings),
+          sel(tp.project, tp.eq, selReg) {
         appSettings.autoBackupEnabled = false;
         seeks.attach(tp.eq); // must register before freeze()
         axisMods.attach(tp.eq);
@@ -610,7 +614,7 @@ TEST_CASE("SimulatorPositionChanged stores the simulator state and marks dirty")
 TEST_CASE("StepRequest (Frame and Tempo) emits a forward seek") {
     TestProject tp;
     NavigatorRegistry navReg;
-    NavigatorRouter nav(tp.project, tp.eq, navReg);
+    NavigatorRouter nav(tp.project, tp.eq, navReg, kDefaultSettings);
     EventCapture<SeekEvent> seek;
     seek.attach(tp.eq);
     tp.eq.freeze();
@@ -631,10 +635,150 @@ TEST_CASE("StepRequest (Frame and Tempo) emits a forward seek") {
     CHECK(seek.received[1].time > 1.0);
 }
 
+TEST_CASE("Tempo step lands on beat lines, honoring the offset, from on and off a line") {
+    TestProject tp;
+    NavigatorRegistry navReg;
+    NavigatorRouter nav(tp.project, tp.eq, navReg, kDefaultSettings);
+    EventCapture<SeekEvent> seek;
+    seek.attach(tp.eq);
+    tp.eq.freeze();
+
+    tp.project.overlay.overlay = ScriptingOverlay::Tempo;
+    tp.project.overlay.tempoBpm = 120.0f;     // 0.5 s per beat
+    tp.project.overlay.tempoMeasureIndex = 2; // 1/4: one line per beat
+    tp.project.overlay.tempoOffsetSeconds = 0.1f;
+
+    auto stepFrom = [&](double from, StepDirection dir, int reps) {
+        tp.project.playback.cursorPos = from;
+        tp.eq.push(StepRequestEvent{.direction = dir, .reps = reps});
+        tp.eq.drain();
+        REQUIRE_FALSE(seek.received.empty());
+        return seek.received.back().time;
+    };
+
+    CHECK(stepFrom(1.1, StepDirection::Forward, 1) == doctest::Approx(1.6));     // on a line
+    CHECK(stepFrom(1.1, StepDirection::Backward, 1) == doctest::Approx(0.6));    // on a line
+    CHECK(stepFrom(1.3, StepDirection::Forward, 1) == doctest::Approx(1.6));     // between lines
+    CHECK(stepFrom(1.3, StepDirection::Backward, 1) == doctest::Approx(1.1));    // between lines
+    CHECK(stepFrom(1.0995, StepDirection::Forward, 1) == doctest::Approx(1.6));  // a hair below 1.1
+    CHECK(stepFrom(1.1005, StepDirection::Backward, 1) == doctest::Approx(0.6)); // a hair above 1.1
+    // A hair below a line counts as on it for repeated steps too: two beats on from 1.1, not from 0.6.
+    CHECK(stepFrom(1.0995, StepDirection::Forward, 2) == doctest::Approx(2.1));
+    CHECK(stepFrom(1.1005, StepDirection::Backward, 2) == doctest::Approx(0.1));
+    CHECK(stepFrom(0.3, StepDirection::Backward, 3) == doctest::Approx(0.0)); // clamped at the start
+}
+
+// ── Frame rate from the video ──────────────────────────────────────────────────
+
+TEST_CASE("VideoFpsChanged records the loaded media's frame rate") {
+    PMFixture f;
+    f.push(VideoFpsChangedEvent{60000.0 / 1001.0});
+    f.drain();
+    CHECK(f.proj().playback.videoFps == doctest::Approx(60000.0 / 1001.0).epsilon(1e-12));
+
+    f.push(VideoFpsChangedEvent{0.0}); // a new file is loading / the media closed
+    f.drain();
+    CHECK(f.proj().playback.videoFps == doctest::Approx(0.0));
+}
+
+TEST_CASE("Frame step follows the video's frame rate unless the overlay rate is custom") {
+    PMFixture f;
+    f.proj().overlay.overlay = ScriptingOverlay::Frame;
+    f.proj().overlay.frameFps = 30.0f;
+    f.push(VideoFpsChangedEvent{60.0});
+    f.drain();
+
+    f.proj().playback.cursorPos = 1.0;
+    f.push(StepRequestEvent{.direction = StepDirection::Forward});
+    f.drain();
+    REQUIRE(f.seeks.received.size() == 1);
+    CHECK(f.seeks.received[0].time == doctest::Approx(1.0 + 1.0 / 60.0));
+
+    f.proj().overlay.frameFpsSource = FrameFpsSource::Custom;
+    f.push(StepRequestEvent{.direction = StepDirection::Forward});
+    f.drain();
+    REQUIRE(f.seeks.received.size() == 2);
+    CHECK(f.seeks.received[1].time == doctest::Approx(1.0 + 1.0 / 30.0));
+}
+
+TEST_CASE("A time nudge moves by one frame of the video") {
+    PMFixture f;
+    f.proj().overlay.overlay = ScriptingOverlay::Frame;
+    f.proj().overlay.frameFps = 30.0f;
+    f.push(VideoFpsChangedEvent{60.0});
+    f.drain();
+    f.showAxis(StandardAxis::L0, {{1.0, 10}});
+
+    f.push(MoveSelectionTimeEvent{
+        .axis = StandardAxis::L0, .direction = StepDirection::Forward, .seekAfter = false, .reps = 60});
+    f.drain();
+    REQUIRE(f.axis(StandardAxis::L0).actions.size() == 1);
+    CHECK(f.axis(StandardAxis::L0).actions[0].at == doctest::Approx(2.0)); // 60 frames at 60 fps
+}
+
+// ── Snapping to the grid ───────────────────────────────────────────────────────
+
+TEST_CASE("With snapping on, a frame step lands on the adjacent frame line") {
+    PMFixture f;
+    REQUIRE(f.appSettings.snapToGrid); // on by default
+    f.proj().overlay.overlay = ScriptingOverlay::Frame;
+    f.proj().overlay.frameFps = 30.0f;
+
+    auto stepFrom = [&](double from, StepDirection dir, int reps) {
+        f.proj().playback.cursorPos = from;
+        f.push(StepRequestEvent{.direction = dir, .reps = reps});
+        f.drain();
+        REQUIRE_FALSE(f.seeks.received.empty());
+        return f.seeks.received.back().time;
+    };
+
+    // Between frame 31 (1.0333) and 32 (1.0667): the next and previous lines, not 1.05 ± 1/30.
+    CHECK(stepFrom(1.05, StepDirection::Forward, 1) == doctest::Approx(32.0 / 30.0));
+    CHECK(stepFrom(1.05, StepDirection::Backward, 1) == doctest::Approx(31.0 / 30.0));
+    CHECK(stepFrom(1.05, StepDirection::Forward, 3) == doctest::Approx(34.0 / 30.0));
+    // 33 ms is frame 1 as a script stores it; one step moves exactly one frame either way.
+    CHECK(stepFrom(0.033, StepDirection::Forward, 1) == doctest::Approx(2.0 / 30.0));
+    CHECK(stepFrom(0.033, StepDirection::Backward, 1) == doctest::Approx(0.0));
+    CHECK(stepFrom(0.0, StepDirection::Backward, 1) == doctest::Approx(0.0));
+
+    f.appSettings.snapToGrid = false; // the previous behaviour: one frame interval from wherever it is
+    CHECK(stepFrom(1.05, StepDirection::Forward, 1) == doctest::Approx(1.05 + 1.0 / 30.0));
+    CHECK(stepFrom(1.05, StepDirection::Backward, 1) == doctest::Approx(1.05 - 1.0 / 30.0));
+}
+
+TEST_CASE("A picked seek position lands on the nearest grid line when snapping is on") {
+    PMFixture f;
+    f.proj().overlay.overlay = ScriptingOverlay::Frame;
+    f.proj().overlay.frameFps = 30.0f;
+
+    auto seekTo = [&](double t) {
+        f.push(SeekRequestEvent{t});
+        f.drain();
+        REQUIRE_FALSE(f.seeks.received.empty());
+        return f.seeks.received.back().time;
+    };
+
+    CHECK(seekTo(1.04) == doctest::Approx(31.0 / 30.0));
+    CHECK(seekTo(1.06) == doctest::Approx(32.0 / 30.0));
+    CHECK(seekTo(-0.2) == doctest::Approx(0.0));
+
+    f.push(VideoFpsChangedEvent{60.0}); // the grid follows the video's rate
+    f.drain();
+    CHECK(seekTo(1.04) == doctest::Approx(62.0 / 60.0));
+
+    f.proj().overlay.overlay = ScriptingOverlay::Tempo; // and the tempo grid when that overlay is active
+    f.proj().overlay.tempoBpm = 120.0f;
+    f.proj().overlay.tempoMeasureIndex = 2;
+    CHECK(seekTo(1.3) == doctest::Approx(1.5));
+
+    f.appSettings.snapToGrid = false;
+    CHECK(seekTo(1.3) == doctest::Approx(1.3));
+}
+
 TEST_CASE("NavigatorRouter falls back to follow-overlay for an unknown navigator on load") {
     TestProject tp;
     NavigatorRegistry navReg;
-    NavigatorRouter nav(tp.project, tp.eq, navReg);
+    NavigatorRouter nav(tp.project, tp.eq, navReg, kDefaultSettings);
     tp.eq.freeze();
 
     // An unknown stored id (plugin uninstalled / foreign file) leaves the effective navigator at
@@ -658,7 +802,7 @@ TEST_CASE("NavigatorRouter falls back to follow-overlay for an unknown navigator
 TEST_CASE("EditIntentRouter resolves an intent into its mutation event") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<AddActionAtTimeEvent> adds;
     adds.attach(tp.eq);
     tp.eq.freeze();
@@ -686,7 +830,7 @@ TEST_CASE("EditIntentRouter resolves an intent into its mutation event") {
 TEST_CASE("EditIntentRouter snapshot latch coalesces a gesture into one undo step") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveActionEvent> moves;
     moves.attach(tp.eq);
     tp.eq.freeze();
@@ -717,7 +861,7 @@ TEST_CASE("EditIntentRouter snapshot latch coalesces a gesture into one undo ste
 TEST_CASE("EditIntentRouter falls back to native for an unknown edit mode on load") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     tp.eq.freeze();
 
     // An unknown stored id (plugin uninstalled / foreign file) leaves the effective mode at native; the
@@ -884,7 +1028,7 @@ int fakeCaptureEchoMode(void *ud, const OfsEditIntent *in, OfsEmitEdit emit, voi
 TEST_CASE("EditIntentRouter dispatches Pass / Drop / Replace through an active plugin mode") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<AddActionAtTimeEvent> adds;
     EventCapture<RemoveActionAtTimeEvent> removes;
     EventCapture<MoveActionEvent> moves;
@@ -925,10 +1069,47 @@ TEST_CASE("EditIntentRouter dispatches Pass / Drop / Replace through an active p
     CHECK(moves.received[0].toPos == 70);
 }
 
+TEST_CASE("A single-action nudge shown to a plugin mode moves by one frame of the video") {
+    TestProject tp;
+    EditModeRegistry editReg;
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
+    tp.eq.freeze();
+
+    tp.project.overlay.overlay = ScriptingOverlay::Frame;
+    tp.project.overlay.frameFps = 30.0f;
+    tp.project.playback.videoFps = 60.0;
+    tp.project.mutate(
+        StandardAxis::L0,
+        [](AxisState &a) {
+            a.actions.insert({1.0, 50});
+            a.selection.insert({1.0, 50});
+        },
+        tp.eq);
+    tp.eq.drain();
+
+    CapturedEdit cap;
+    EditModeEntry mode;
+    mode.id = "cap.mode";
+    mode.owningPlugin = "test";
+    mode.onEditIntent = &fakeCaptureEchoMode;
+    mode.userData = &cap;
+    tp.eq.push(RegisterEditModeEvent{mode});
+    tp.eq.push(SetActiveEditModeEvent{.id = "cap.mode"});
+    tp.eq.drain();
+
+    tp.eq.push(EditRequestEvent{.intent = {.kind = EditIntentKind::MoveSelection,
+                                           .axis = StandardAxis::L0,
+                                           .direction = StepDirection::Forward,
+                                           .reps = 1}});
+    tp.eq.drain();
+    REQUIRE(cap.seen);
+    CHECK(cap.time == doctest::Approx(1.0 + 1.0 / 60.0));
+}
+
 TEST_CASE("EditIntentRouter presents a single selected-action time nudge to the mode as a MovePoint") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveActionEvent> moves;
     moves.attach(tp.eq);
     tp.eq.freeze();
@@ -966,19 +1147,19 @@ TEST_CASE("EditIntentRouter presents a single selected-action time nudge to the 
     CHECK(cap.kind == OfsEditMovePoint);
     CHECK(cap.fromTime == doctest::Approx(1.0));
     CHECK(cap.pos == 50);
-    CHECK(cap.time == doctest::Approx(1.0 + stepTime(tp.project.overlay)));
+    CHECK(cap.time == doctest::Approx(1.0 + stepTime(tp.project.overlay, tp.project.playback.videoFps)));
 
     // The echoed MovePoint resolves to a MoveActionEvent at the nudged time.
     REQUIRE(moves.received.size() == 1);
     CHECK(moves.received[0].fromAt == doctest::Approx(1.0));
-    CHECK(moves.received[0].toAt == doctest::Approx(1.0 + stepTime(tp.project.overlay)));
+    CHECK(moves.received[0].toAt == doctest::Approx(1.0 + stepTime(tp.project.overlay, tp.project.playback.videoFps)));
     CHECK(moves.received[0].toPos == 50);
 }
 
 TEST_CASE("EditIntentRouter resolves a no-selection position nudge to the nearest action as a MovePoint") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveActionEvent> moves;
     moves.attach(tp.eq);
     tp.eq.freeze();
@@ -1027,7 +1208,7 @@ TEST_CASE("EditIntentRouter resolves a no-selection position nudge to the neares
 TEST_CASE("EditIntentRouter does not synthesize a MovePoint for a MoveSelection with an out-of-range axis") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveSelectionPositionEvent> moves;
     moves.attach(tp.eq);
     tp.eq.freeze();
@@ -1059,7 +1240,7 @@ TEST_CASE("EditIntentRouter does not synthesize a MovePoint for a MoveSelection 
 TEST_CASE("EditIntentRouter coalesces a multi-emit Replace into one undo step (snapshot latch)") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveActionEvent> moves;
     moves.attach(tp.eq);
     tp.eq.freeze();
@@ -1327,7 +1508,7 @@ TEST_CASE("EditIntentRouter ReplacePerAxis coalesces all per-axis mutations into
 TEST_CASE("NavigatorRouter dispatches Seek / None through an active plugin navigator") {
     TestProject tp;
     NavigatorRegistry navReg;
-    NavigatorRouter nav(tp.project, tp.eq, navReg);
+    NavigatorRouter nav(tp.project, tp.eq, navReg, kDefaultSettings);
     EventCapture<SeekEvent> seeks;
     seeks.attach(tp.eq);
     tp.eq.freeze();
@@ -1431,7 +1612,7 @@ TEST_CASE("NavigatorRouter native ActionAllAxes steps backward across axes") {
 TEST_CASE("EditIntentRouter native resolution maps every intent kind to its mutation event") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg); // no plugin mode → native resolve()
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings); // no plugin mode → native resolve()
     EventCapture<RemoveActionAtTimeEvent> removes;
     EventCapture<RemoveSelectedActionsEvent> removeSel;
     EventCapture<MoveSelectionPositionEvent> movePos;
@@ -1483,7 +1664,7 @@ TEST_CASE("EditIntentRouter native resolution maps every intent kind to its muta
 TEST_CASE("EditIntentRouter round-trips MoveSelection and Paste flags through a plugin mode") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveSelectionTimeEvent> moveTime;
     EventCapture<PasteActionsEvent> pastes;
     moveTime.attach(tp.eq);
@@ -1522,7 +1703,7 @@ TEST_CASE("EditIntentRouter round-trips MoveSelection and Paste flags through a 
 TEST_CASE("EditIntentRouter presents a single-action MoveSelection to the mode as a MovePoint") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<MoveActionEvent> moves;          // a MovePoint resolves here
     EventCapture<MoveSelectionTimeEvent> moveSel; // a MoveSelection resolves here
     moves.attach(tp.eq);
@@ -1558,7 +1739,8 @@ TEST_CASE("EditIntentRouter presents a single-action MoveSelection to the mode a
     REQUIRE(moves.received.size() == 1);
     CHECK(moves.received[0].axis == StandardAxis::L0);
     CHECK(moves.received[0].fromAt == doctest::Approx(1.0));
-    CHECK(moves.received[0].toAt == doctest::Approx(1.0 + ofs::stepTime(tp.project.overlay))); // host owns the step
+    CHECK(moves.received[0].toAt ==
+          doctest::Approx(1.0 + ofs::stepTime(tp.project.overlay, tp.project.playback.videoFps))); // host owns the step
     CHECK(moves.received[0].toPos == 50);
     CHECK(moveSel.received.empty());
 
@@ -1586,7 +1768,7 @@ TEST_CASE("EditIntentRouter presents a single-action MoveSelection to the mode a
 TEST_CASE("EditIntentRouter ReplacePerAxis on a non-lead axis stays single-axis") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<AddActionAtTimeEvent> adds;
     adds.attach(tp.eq);
     tp.eq.freeze();
@@ -1613,7 +1795,7 @@ TEST_CASE("EditIntentRouter ReplacePerAxis on a non-lead axis stays single-axis"
 TEST_CASE("EditIntentRouter AddPointAtPlayhead no-ops when there is no active axis") {
     TestProject tp;
     EditModeRegistry editReg;
-    EditIntentRouter edit(tp.project, tp.eq, editReg);
+    EditIntentRouter edit(tp.project, tp.eq, editReg, kDefaultSettings);
     EventCapture<AddActionAtTimeEvent> adds;
     adds.attach(tp.eq);
     tp.eq.freeze();
@@ -2325,6 +2507,7 @@ TEST_CASE("Closing a project resets document settings so none bleed into the nex
     tp.project.videoPlayer.resolutionScale = 0.5f;
     tp.project.overlay.overlay = ScriptingOverlay::Tempo;
     tp.project.overlay.tempoBpm = 99.0f;
+    tp.project.overlay.frameFpsSource = FrameFpsSource::Custom;
     tp.project.metadata.title = "bleed";
     tp.project.timelineView.visibleTime = 123.0;
     tp.project.state.dummyDuration = 777.0;
@@ -2340,6 +2523,7 @@ TEST_CASE("Closing a project resets document settings so none bleed into the nex
     CHECK(tp.project.videoPlayer.resolutionScale == doctest::Approx(1.0f));
     CHECK(tp.project.overlay.overlay == ScriptingOverlay::Frame);
     CHECK(tp.project.overlay.tempoBpm == doctest::Approx(120.0f));
+    CHECK(tp.project.overlay.frameFpsSource == FrameFpsSource::Video);
     CHECK(tp.project.metadata.title.empty());
     CHECK(tp.project.timelineView.visibleTime == doctest::Approx(10.0));
     CHECK(tp.project.state.dummyDuration == doctest::Approx(0.0));

@@ -194,9 +194,10 @@ namespace Ofs
 
         /// <summary>
         /// Seconds one action move-step travels under the active overlay (a frame interval, or a tempo
-        /// beat) — the distance a left/right time nudge advances per rep. The host already applies it when
-        /// delivering a single-action nudge as a <see cref="EditIntentKind.MovePoint"/>; a mode handling a
-        /// multi-action <see cref="EditIntentKind.MoveSelection"/> multiplies it by direction × reps itself.
+        /// beat) — the distance a left/right time nudge advances per rep. The host already resolves a
+        /// single-action nudge it delivers as a <see cref="EditIntentKind.MovePoint"/> (with
+        /// <see cref="IsSnapToGridEnabled"/>, to the adjacent grid line); a mode handling a multi-action
+        /// <see cref="EditIntentKind.MoveSelection"/> multiplies it by direction × reps itself.
         /// </summary>
         public double StepTime
         {
@@ -205,6 +206,35 @@ namespace Ofs
                 _host.AssertMainThread(nameof(StepTime));
                 return _api->GetMoveStepTime(_api->Ctx);
             }
+        }
+
+        /// <summary>
+        /// Whether the user's <i>Snap to grid</i> preference is on. With it on, the host snaps the times a
+        /// person picks — a clicked or dragged point, a nudge, a paste — to the overlay grid before an edit
+        /// mode's handler sees them; the intents a handler emits are applied as given. A plugin that turns
+        /// its own user input into points can honour the same preference:
+        /// <c>var t = Host.Editing.IsSnapToGridEnabled ? Host.Editing.SnapToGrid(raw) : raw;</c>
+        /// </summary>
+        /// <remarks>Added in Ofs.Api 1.1.</remarks>
+        public bool IsSnapToGridEnabled
+        {
+            get
+            {
+                _host.AssertMainThread(nameof(IsSnapToGridEnabled));
+                return _api->IsSnapToGridEnabled(_api->Ctx) != 0;
+            }
+        }
+
+        /// <summary>
+        /// <paramref name="time"/> moved to the nearest line of the active overlay grid — a video frame, or a
+        /// tempo beat — and never negative. Applies whatever <see cref="IsSnapToGridEnabled"/> says, so it also
+        /// serves an explicit quantize.
+        /// </summary>
+        /// <remarks>Added in Ofs.Api 1.1.</remarks>
+        public double SnapToGrid(double time)
+        {
+            _host.AssertMainThread(nameof(SnapToGrid));
+            return _api->SnapTimeToGrid(_api->Ctx, time);
         }
 
         // One registered mode's managed callbacks, reached by slot index (the def's UserData). Static so
