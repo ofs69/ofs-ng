@@ -19,8 +19,8 @@
          guard the native↔managed struct layout within a single build.
          Bump MAJOR on any breaking API change, MINOR for additive (back-compatible) ones,
          and keep MAJOR in step with AbiVersion in PluginAbi.cs. -->
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

@@ -10,7 +10,6 @@
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
 #include "Core/ScriptProject.h"
-#include "Format/AppSettings.h"
 #include "Services/BindingSystem.h"
 #include "Services/CommandRegistry.h"
 #include "Services/EffectRegistry.h"
@@ -70,8 +69,7 @@ TEST_CASE("PluginManager loads a real C# plugin through the CoreCLR bridge") {
     RebindState rebind;
     BindingSystem binding{tp.eq, cmdReg, rebind};
     EffectRegistryState effectReg;
-    AppSettings appSettings;
-    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
+    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
     tp.eq.freeze();
 
     REQUIRE(pm.init());
@@ -121,8 +119,7 @@ TEST_CASE("PluginManager unloads a plugin completely and can reload it") {
     RebindState rebind;
     BindingSystem binding{tp.eq, cmdReg, rebind};
     EffectRegistryState effectReg;
-    AppSettings appSettings;
-    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
+    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
     tp.eq.freeze();
 
     REQUIRE(pm.init());
@@ -190,8 +187,7 @@ TEST_CASE("PluginManager loads a plugin whose .pdb is absent") {
     RebindState rebind;
     BindingSystem binding{tp.eq, cmdReg, rebind};
     EffectRegistryState effectReg;
-    AppSettings appSettings;
-    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
+    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
     tp.eq.freeze();
 
     REQUIRE(pm.init());

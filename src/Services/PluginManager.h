@@ -29,7 +29,6 @@ namespace ofs {
 class EventQueue;
 class PluginManager;
 class VideoPlayer;
-struct AppSettings;
 struct ScriptProject;
 
 // Context block stored in PluginManager and passed as void* ctx to every HostApi callback.
@@ -43,7 +42,6 @@ struct PluginCtx {
     EffectRegistryState *effectReg = nullptr;
     CommandRegistry *commandRegistry = nullptr;
     BindingSystem *bindingSystem = nullptr;
-    const AppSettings *appSettings = nullptr;
     const char *currentPluginName = nullptr;
     // Per-render-pass widget id counter, reset to 0 at the top of every plugin render pass. Its sole job
     // is uniqueness — each beginField/pushRow/pushSection takes the next value as its PushID seed, so no
@@ -124,7 +122,7 @@ class PluginManager {
   public:
     PluginManager(ScriptProject &project, EventQueue &eq, std::shared_ptr<VideoPlayer> player,
                   std::shared_ptr<VideoPlayer> dummyPlayer, CommandRegistry &cmdRegistry, BindingSystem &bindingSystem,
-                  EffectRegistryState &effectReg, const AppSettings &appSettings);
+                  EffectRegistryState &effectReg);
     ~PluginManager();
 
     // Initializes the .NET CLR host and plugin loader. Returns false if the runtime is unavailable.

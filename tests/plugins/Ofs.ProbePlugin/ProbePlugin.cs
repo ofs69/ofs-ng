@@ -152,12 +152,6 @@ public sealed class ProbePlugin : OfsPlugin
     public const int EditIntentsChecks = 14;   // every EditIntent.* factory (incl. ScriptAction overloads)
     public const double StepTimeRan = 71000;   // "editintents" read Host.Editing.StepTime without throwing
 
-    // ── Grid snapping (Editing.cs) ──
-    // "gridsnap" reports Editing.IsSnapToGridEnabled (+1 when on) and Editing.SnapToGrid(GridSnapInput).
-    public const double GridSnapEnabled = 72000;  // + 1 when IsSnapToGridEnabled, else + 0
-    public const double GridSnapResult = 73000;   // + SnapToGrid(GridSnapInput)
-    public const double GridSnapInput = 1.012;
-
     public override string Name => "Probe Plugin";
 
     protected override void OnLoad()
@@ -637,12 +631,6 @@ public sealed class ProbePlugin : OfsPlugin
             Host.Player.Seek(EditIntentsOk + ok);
             _ = Host.Editing.StepTime; // read the host-backed getter (no throw on the main thread)
             Host.Player.Seek(StepTimeRan);
-        });
-
-        Host.Commands.Register("gridsnap", "Probe Grid Snap", () =>
-        {
-            Host.Player.Seek(GridSnapEnabled + (Host.Editing.IsSnapToGridEnabled ? 1 : 0));
-            Host.Player.Seek(GridSnapResult + Host.Editing.SnapToGrid(GridSnapInput));
         });
 
         // Edit modes returning the IEnumerable (non-params) Replace / ReplacePerAxis overloads — the params

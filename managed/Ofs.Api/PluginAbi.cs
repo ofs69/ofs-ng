@@ -190,10 +190,6 @@ namespace Ofs
         public delegate* unmanaged[Cdecl]<void*, int> GetVideoHeight;
         // Seconds one action move-step travels under the active overlay (frame interval or tempo beat).
         public delegate* unmanaged[Cdecl]<void*, double> GetMoveStepTime;
-        // 1 when the user's "Snap to grid" preference is on, else 0.
-        public delegate* unmanaged[Cdecl]<void*, int> IsSnapToGridEnabled;
-        // The time moved to the nearest line of the active overlay grid, whatever the preference.
-        public delegate* unmanaged[Cdecl]<void*, double, double> SnapTimeToGrid;
         // Axis enumeration — returns total count; copies present roles (as int) into rolesBuf when non-null
         public delegate* unmanaged[Cdecl]<void*, int*, int, int> GetAxisRoles;
         public delegate* unmanaged[Cdecl]<void*, int> GetActiveAxisRole;

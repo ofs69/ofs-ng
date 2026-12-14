@@ -18,7 +18,6 @@
 
 #include "Core/EventQueue.h"
 #include "Core/Events.h"
-#include "Format/AppSettings.h"
 #include "Services/BindingSystem.h"
 #include "Services/CommandRegistry.h"
 #include "Services/EffectRegistry.h"
@@ -130,8 +129,7 @@ struct InstallFixture {
     RebindState rebind;
     BindingSystem binding{tp.eq, cmdReg, rebind};
     EffectRegistryState effectReg;
-    AppSettings appSettings;
-    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg, appSettings};
+    PluginManager pm{tp.project, tp.eq, player, dummy, cmdReg, binding, effectReg};
     FakeModalHost modals;
     std::vector<NotifyEvent> notes;
 

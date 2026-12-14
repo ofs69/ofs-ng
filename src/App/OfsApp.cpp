@@ -417,7 +417,7 @@ bool OfsApp::init() {
     // edit modes therefore appear a frame late; onStartupComplete() re-runs refreshProviderCommands() and
     // loadBindings() so bindings to those commands still resolve.
     pluginManager = std::make_unique<ofs::PluginManager>(scriptProject, eventQueue, player, dummyPlayer,
-                                                         commandRegistry, *bindingSystem, effectRegistry, appSettings);
+                                                         commandRegistry, *bindingSystem, effectRegistry);
 
     // scriptSystem->init() (Roslyn host load) is deferred to onStartupComplete() alongside the plugin
     // host: its handlers registered in the ctor (before freeze), and `ready` gates all use, so script

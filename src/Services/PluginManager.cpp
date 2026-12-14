@@ -2,7 +2,6 @@
 #include "Core/EventQueue.h"
 #include "Core/OverlaySettings.h"
 #include "Core/ScriptProject.h"
-#include "Format/AppSettings.h"
 #include "Format/Funscript.h"
 #include "Localization/Translator.h"
 #include "Services/ManagedAssemblyTrust.h" // verify managed host DLLs against baked-in hashes
@@ -344,19 +343,6 @@ double hostGetMoveStepTime(void *ctx) {
         return 0.0;
     auto *p = pc(ctx);
     return p->project ? stepTime(p->project->overlay, p->project->playback.videoFps) : 0.0;
-}
-
-int hostIsSnapToGridEnabled(void *ctx) {
-    if (!checkMainThread(ctx, "isSnapToGridEnabled"))
-        return 0;
-    return pc(ctx)->appSettings->snapToGrid ? 1 : 0;
-}
-
-double hostSnapTimeToGrid(void *ctx, double time) {
-    if (!checkMainThread(ctx, "snapTimeToGrid"))
-        return time;
-    const auto *p = pc(ctx);
-    return p->project ? overlayGrid(p->project->overlay, p->project->playback.videoFps).snap(time) : time;
 }
 
 int hostGetAxisRoles(void *ctx, int *rolesBuf, int bufSize) {
@@ -1498,8 +1484,7 @@ void hostUiProgressBar(void *ctx, float fraction, const char *overlay) {
 
 PluginManager::PluginManager(ScriptProject &project, EventQueue &eq, std::shared_ptr<VideoPlayer> player,
                              std::shared_ptr<VideoPlayer> dummyPlayer, CommandRegistry &cmdRegistry,
-                             BindingSystem &bindingSystem, EffectRegistryState &effectReg,
-                             const AppSettings &appSettings)
+                             BindingSystem &bindingSystem, EffectRegistryState &effectReg)
     : project_(project), eventQueue_(eq), effectReg_(effectReg), player_(std::move(player)),
       dummyPlayer_(std::move(dummyPlayer)) {
     callCtx_.project = &project_;
@@ -1509,7 +1494,6 @@ PluginManager::PluginManager(ScriptProject &project, EventQueue &eq, std::shared
     callCtx_.effectReg = &effectReg_;
     callCtx_.commandRegistry = &cmdRegistry;
     callCtx_.bindingSystem = &bindingSystem;
-    callCtx_.appSettings = &appSettings;
     callCtx_.mainThreadId = std::this_thread::get_id();
 
     hostApi.version = OFS_ABI_VERSION;
@@ -1525,8 +1509,6 @@ PluginManager::PluginManager(ScriptProject &project, EventQueue &eq, std::shared
     hostApi.getVideoWidth = &hostGetVideoWidth;
     hostApi.getVideoHeight = &hostGetVideoHeight;
     hostApi.getMoveStepTime = &hostGetMoveStepTime;
-    hostApi.isSnapToGridEnabled = &hostIsSnapToGridEnabled;
-    hostApi.snapTimeToGrid = &hostSnapTimeToGrid;
     hostApi.getAxisRoles = &hostGetAxisRoles;
     hostApi.getActiveAxisRole = &hostGetActiveAxisRole;
     hostApi.getAxisActions = &hostGetAxisActions;
