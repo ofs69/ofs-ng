@@ -194,12 +194,9 @@ if (WIN32)
     endif ()
     set(_mpv_archive "${CMAKE_BINARY_DIR}/mpv-dev-${_mpv_tag}.7z")
 
-    if (NOT EXISTS "${CMAKE_BINARY_DIR}/7zr.exe")
-        file(DOWNLOAD "https://www.7-zip.org/a/7zr.exe" "${CMAKE_BINARY_DIR}/7zr.exe" SHOW_PROGRESS)
-    endif ()
-    if (NOT EXISTS "${_mpv_archive}")
-        file(DOWNLOAD "${_mpv_url}" "${_mpv_archive}" SHOW_PROGRESS)
-    endif ()
+    include(DownloadChecked)
+    ofs_download_checked(URL "https://www.7-zip.org/a/7zr.exe" DESTINATION "${CMAKE_BINARY_DIR}/7zr.exe" MAGIC 4d5a)
+    ofs_download_checked(URL "${_mpv_url}" DESTINATION "${_mpv_archive}" MAGIC 377abcaf271c)
 
     # The DLL is a build output of the versioned archive, behind a target every consumer depends on (the
     # app here, the test binaries via ofs_stage_runtime_dlls). A new archive path changes the rule, so the
@@ -242,14 +239,12 @@ if (WIN32)
     set(_ffmpeg_url "https://www.gyan.dev/ffmpeg/builds/ffmpeg-git-essentials.7z")
     set(_ffmpeg_archive "${CMAKE_BINARY_DIR}/ffmpeg-git-essentials.7z")
 
-    # 7zr.exe is normally already fetched by the mpv block above; guard so this block stands on its own.
-    if (NOT EXISTS "${CMAKE_BINARY_DIR}/7zr.exe")
-        file(DOWNLOAD "https://www.7-zip.org/a/7zr.exe" "${CMAKE_BINARY_DIR}/7zr.exe" SHOW_PROGRESS)
-    endif ()
+    # 7zr.exe is normally already fetched by the mpv block above; repeated so this block stands on its own
+    # (a valid file in place is kept, so it costs nothing).
+    include(DownloadChecked)
+    ofs_download_checked(URL "https://www.7-zip.org/a/7zr.exe" DESTINATION "${CMAKE_BINARY_DIR}/7zr.exe" MAGIC 4d5a)
     if (NOT EXISTS "${CMAKE_BINARY_DIR}/ffmpeg.exe" OR NOT EXISTS "${CMAKE_BINARY_DIR}/ffprobe.exe")
-        if (NOT EXISTS "${_ffmpeg_archive}")
-            file(DOWNLOAD "${_ffmpeg_url}" "${_ffmpeg_archive}" SHOW_PROGRESS)
-        endif ()
+        ofs_download_checked(URL "${_ffmpeg_url}" DESTINATION "${_ffmpeg_archive}" MAGIC 377abcaf271c)
         add_custom_command(TARGET ${PROJECT_NAME} PRE_BUILD
                 COMMAND "${CMAKE_BINARY_DIR}/7zr.exe" "e" "-y" "${_ffmpeg_archive}" "-r" "ffmpeg.exe" "ffprobe.exe"
                 WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"

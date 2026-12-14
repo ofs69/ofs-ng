@@ -364,6 +364,11 @@ ofs_stage_runtime_dlls(ofs-unit-tests)
 # Hook into CTest (enable_testing() is called once at the top-level CMakeLists)
 add_test(NAME unit COMMAND ofs-unit-tests)
 
+# The bundled-binary download helper (cmake/DownloadChecked.cmake), against local file:// URLs.
+add_test(NAME cmake-download
+        COMMAND "${CMAKE_COMMAND}" "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/download-check"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_download_checked.cmake")
+
 # --- Plugin-system tests (PluginManager + DotNetHost + NetHost, no window) ---
 # Native dispatch/HostApi tests run everywhere; the real CoreCLR load tests REQUIRE the .NET
 # runtime and staged managed/ assemblies — a missing runtime fails them rather than skipping.
