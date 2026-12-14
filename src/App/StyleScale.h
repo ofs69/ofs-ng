@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <imgui.h>
 #include <imgui_internal.h> // GetStyleVarInfo
 
@@ -34,6 +36,34 @@ inline ImGuiStyle unscaledThemeBase(const ImGuiStyle &applied, const ImGuiStyle 
             dst[1] = src[1];
     }
     return base;
+}
+
+// Snap a content scale that is a whole number up to framebuffer pixel-rounding noise onto that number.
+//
+// With a HIGH_PIXEL_DENSITY window on a scaled display (Wayland fractional scaling, macOS) the content
+// scale is displayScale / (pixelWidth / windowWidth). It should be exactly 1, but the integer pixel size
+// is rounded, so it lands a hair either side depending on the window size (1.25 / (1254 / 1003) ≈
+// 0.9998). Below 1 the 1px FIXME-DPI lines vanish (see applyContentScale), and because the noise moves
+// with the window size, a resize would also register as a display-scale change and revert the layout.
+// The noise is about half a pixel over the window width, far below the tolerance; a genuine fractional
+// scale (Windows 125%, where the framebuffer scale is exactly 1) is nowhere near a whole number and
+// passes through.
+inline float snapContentScale(float scale) {
+    constexpr float kTolerance = 0.01f;
+    const float nearest = std::round(scale);
+    if (nearest >= 1.f && std::abs(scale - nearest) <= kTolerance)
+        return nearest;
+    return scale;
+}
+
+// Scale the 1× style to `scale` (ScaleAllSizes + FontScaleDpi). ImGui draws its hairlines — the title-bar
+// close cross, the text-link underline, the borderless color-button outline — at (int)_MainScale px
+// (marked FIXME-DPI upstream), so a content scale below 1 truncates them to 0px and they disappear.
+// Floor that multiplier at 1 so they stay one pixel wide; every other size still follows `scale`.
+inline void applyContentScale(ImGuiStyle &style, float scale) {
+    style.ScaleAllSizes(scale);
+    style.FontScaleDpi = scale;
+    style._MainScale = std::max(style._MainScale, 1.f);
 }
 
 } // namespace ofs::style

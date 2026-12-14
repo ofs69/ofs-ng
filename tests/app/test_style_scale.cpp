@@ -73,6 +73,39 @@ TEST_CASE("Repeated theme apply at a >1 content scale does not compound ScaleAll
     CHECK(static_cast<int>(live._MainScale) == static_cast<int>(mainScaleAfterStartup));
 }
 
+// Regression for the invisible title-bar close "X" on Linux/Wayland fractional scaling. The window is
+// HIGH_PIXEL_DENSITY, so the content scale is displayScale / (pixelWidth / windowWidth): ideally exactly
+// 1, but the integer pixel size rounds, leaving it a hair either side (1.25 / (1254 / 1003) ≈ 0.9998).
+// ImGui draws the close cross (and other FIXME-DPI 1px lines) at (int)_MainScale px, so anything below 1
+// truncates to a 0px — invisible — line.
+TEST_CASE("snapContentScale removes framebuffer pixel-rounding noise around whole scales") {
+    const float display = 1.25f;
+    const float noisyBelow = display / (1254.f / 1003.f);
+    const float noisyAbove = display / (1251.f / 1001.f);
+    REQUIRE(noisyBelow < 1.f);
+    REQUIRE(noisyAbove > 1.f);
+    CHECK(ofs::style::snapContentScale(noisyBelow) == 1.f);
+    CHECK(ofs::style::snapContentScale(noisyAbove) == 1.f);
+    CHECK(ofs::style::snapContentScale(2.f / (2501.f / 1250.f)) == 1.f); // 2× (Retina-like) density
+
+    // Genuine fractional scales (Windows 125%/150%, where the framebuffer scale is exactly 1) pass through.
+    CHECK(ofs::style::snapContentScale(1.25f) == 1.25f);
+    CHECK(ofs::style::snapContentScale(1.5f) == 1.5f);
+    CHECK(ofs::style::snapContentScale(0.9f) == 0.9f);
+}
+
+TEST_CASE("applyContentScale keeps the 1px FIXME-DPI lines at least one pixel wide") {
+    ImGuiStyle style;
+    ofs::style::applyContentScale(style, 0.9f);
+    CHECK(style.FontScaleDpi == doctest::Approx(0.9f));
+    CHECK(style.WindowPadding.x < ImGuiStyle().WindowPadding.x); // sizes still shrink below 1×
+    CHECK(static_cast<int>(style._MainScale) >= 1);              // close-button cross thickness
+
+    ImGuiStyle hiDpi;
+    ofs::style::applyContentScale(hiDpi, 2.f);
+    CHECK(hiDpi._MainScale == doctest::Approx(2.f));
+}
+
 TEST_CASE("unscaledThemeBase resets _MainScale to the pristine 1× value and keeps themed vars") {
     ImGuiStyle pristine; // _MainScale == 1
     REQUIRE(pristine._MainScale == doctest::Approx(1.f));

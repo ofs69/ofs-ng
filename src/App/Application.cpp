@@ -106,7 +106,7 @@ static float appContentScale(SDL_Window *window) {
 #endif
     if (framebufferScale <= 0.f)
         framebufferScale = 1.f;
-    return displayScale / framebufferScale;
+    return ofs::style::snapContentScale(displayScale / framebufferScale);
 #endif
 }
 
@@ -162,9 +162,7 @@ void Application::initImGui() {
 
     defaultStyle = ImGui::GetStyle();
     pristineStyle = ImGui::GetStyle(); // 1× baseline for onThemeApplied; captured before ScaleAllSizes
-    ImGuiStyle &style = ImGui::GetStyle();
-    style.FontScaleDpi = contentScale;
-    style.ScaleAllSizes(contentScale);
+    ofs::style::applyContentScale(ImGui::GetStyle(), contentScale);
     currentContentScale = contentScale;
 
     loadFonts();
@@ -193,8 +191,7 @@ void Application::onThemeApplied() {
     // scale, so capturing `style` verbatim would re-scale and compound them every apply. See StyleScale.h.
     defaultStyle = ofs::style::unscaledThemeBase(style, pristineStyle);
     style = defaultStyle;
-    style.ScaleAllSizes(currentContentScale);
-    style.FontScaleDpi = currentContentScale;
+    ofs::style::applyContentScale(style, currentContentScale);
 
     if (ImNodes::GetCurrentContext() != nullptr) {
         themedNodesUnscaled = ImNodes::GetStyle(); // apply() just wrote the unscaled themed nodes
@@ -290,8 +287,7 @@ void Application::beginFrame() {
     if (newScale != currentContentScale) {
         ImGuiStyle &style = ImGui::GetStyle();
         style = defaultStyle;
-        style.ScaleAllSizes(newScale);
-        style.FontScaleDpi = newScale;
+        ofs::style::applyContentScale(style, newScale);
         applyDpiToImNodes(newScale);
         currentContentScale = newScale;
         // Style is fully re-scaled; let the app re-derive any DPI-dependent layout (the default dock
